@@ -459,7 +459,7 @@ func marker(c deck.Card, st rowState) (string, lipgloss.Color) {
 	case st.selected:
 		return "▸", theme.Marked
 	case c.Commander:
-		return "★", theme.Accent
+		return "✪", theme.Accent
 	// A shape each as well as a colour, so the three read apart at a glance
 	// — and for anyone who can't tell aqua from grey.
 	case st.member == inEditing:

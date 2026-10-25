@@ -210,7 +210,7 @@ func TestTheMarkerSaysOneThingAtATime(t *testing.T) {
 	if got, _ := marker(c, rowState{selected: true}); got != "▸" {
 		t.Errorf("a selected commander shows %q, want the selection", got)
 	}
-	if got, _ := marker(c, rowState{}); got != "★" {
+	if got, _ := marker(c, rowState{}); got != "✪" {
 		t.Errorf("a commander shows %q", got)
 	}
 	plain := deck.Card{Card: mtg.Card{Name: "Sol Ring"}}
