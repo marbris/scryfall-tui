@@ -99,6 +99,7 @@ type Model struct {
 const defaultQuerySort = 9
 
 func New() Model {
+	go nerdFont() // looked for while the rest starts up
 	globalTags = &tagIndex{slugs: loadPinned(), otags: loadOtags()}
 	globalTags.rebuild(nil)
 	return Model{

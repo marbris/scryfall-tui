@@ -29,6 +29,8 @@ func TestMain(m *testing.M) {
 	// Nothing goes to the real terminal: a theme switch would set its
 	// background. Tests that want the bytes catch them themselves.
 	writeTerminal = func([]byte) {}
+	// Nor is the machine's fonts what a test draws with.
+	nerdFont = func() bool { return true }
 	// Nor does a test download every card: the store comes from fixtures.
 	cardstore.BulkURL = "http://127.0.0.1:1/no-downloads-in-tests"
 

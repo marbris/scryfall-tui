@@ -210,8 +210,13 @@ func TestTheMarkerSaysOneThingAtATime(t *testing.T) {
 	if got, _ := marker(c, rowState{selected: true}); got != "▸" {
 		t.Errorf("a selected commander shows %q, want the selection", got)
 	}
-	if got, _ := marker(c, rowState{}); got != "\uf005" || lipgloss.Width(got) != 1 {
-		t.Errorf("a commander shows %q, %d wide", got, lipgloss.Width(got))
+	old := nerdFont
+	t.Cleanup(func() { nerdFont = old })
+	for has, want := range map[bool]string{true: nerdStar, false: plainStar} {
+		nerdFont = func() bool { return has }
+		if got, _ := marker(c, rowState{}); got != want || lipgloss.Width(got) != 1 {
+			t.Errorf("with a Nerd Font %v, a commander shows %q, %d wide; want %q", has, got, lipgloss.Width(got), want)
+		}
 	}
 	plain := deck.Card{Card: mtg.Card{Name: "Sol Ring"}}
 	for member, want := range map[membership]string{inEditing: "●", inFocused: "◆", inOther: "▲"} {
