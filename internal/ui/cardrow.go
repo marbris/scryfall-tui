@@ -459,7 +459,11 @@ func marker(c deck.Card, st rowState) (string, lipgloss.Color) {
 	case st.selected:
 		return "▸", theme.Marked
 	case c.Commander:
-		return "✪", theme.Accent
+		// Nerd Font's star (Font Awesome's). Unicode's stars aren't in the
+		// usual coding fonts, so the terminal borrows one from a fallback at
+		// half the size of the shapes below; this one is drawn in the main
+		// font. Without a Nerd Font it is an empty box.
+		return "\uf005", theme.Accent
 	// A shape each as well as a colour, so the three read apart at a glance
 	// — and for anyone who can't tell aqua from grey.
 	case st.member == inEditing:

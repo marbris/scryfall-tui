@@ -210,8 +210,8 @@ func TestTheMarkerSaysOneThingAtATime(t *testing.T) {
 	if got, _ := marker(c, rowState{selected: true}); got != "▸" {
 		t.Errorf("a selected commander shows %q, want the selection", got)
 	}
-	if got, _ := marker(c, rowState{}); got != "✪" {
-		t.Errorf("a commander shows %q", got)
+	if got, _ := marker(c, rowState{}); got != "\uf005" || lipgloss.Width(got) != 1 {
+		t.Errorf("a commander shows %q, %d wide", got, lipgloss.Width(got))
 	}
 	plain := deck.Card{Card: mtg.Card{Name: "Sol Ring"}}
 	for member, want := range map[membership]string{inEditing: "●", inFocused: "◆", inOther: "▲"} {
