@@ -41,10 +41,14 @@ import (
 // the way the text around it is, and Bubbletea's redrawing never has to know
 // there is a picture at all.
 
-// kittyImageID is the one image ttr keeps in the terminal. It is carried in
-// the placeholder's 256-colour foreground, so it has to be under 256; one
-// picture is on screen at a time, so one number is all it needs.
-const kittyImageID = 219
+// kittyImageIDs are the numbers ttr keeps its picture under in the terminal.
+// The number is carried in the placeholder's 256-colour foreground, so it
+// has to be under 256. One picture is on screen at a time, but a new one
+// goes up under the other number: the placeholders of two pictures the same
+// size would otherwise be the same text, which Bubbletea doesn't redraw, and
+// the terminal leaves cells it isn't sent again blank once their picture is
+// replaced. That was f on a double-faced card: no picture until you left it.
+var kittyImageIDs = [2]int{219, 220}
 
 // imageDelay is how long the cursor rests on a card before its picture is
 // asked for, so walking down a list with j isn't a download per card.
@@ -131,11 +135,12 @@ type picture struct {
 	err   error
 }
 
-// kittyShown is what the terminal is holding under kittyImageID: which
-// printing, at what size in cells. The placeholders only draw once it's
+// kittyShown is what the terminal is holding: which printing, under which
+// of kittyImageIDs, at what size in cells. The placeholders only draw once it's
 // there.
 type kittyShown struct {
 	key        string
+	id         int
 	cols, rows int
 }
 
@@ -635,37 +640,48 @@ func (m Model) syncImage() (Model, tea.Cmd) {
 			if inner, room, _, ok := m.infoSpan(); ok {
 				cols, rows := imageFit(pic.w, pic.h, inner, room-imageCaptionRows, cellAspect())
 				if cols > 0 && rows > 0 && rows <= len(placeholderDiacritics) {
-					want = kittyShown{m.shownKey(), cols, rows}
+					want = kittyShown{key: m.shownKey(), cols: cols, rows: rows}
 					img = pic
 				}
 			}
 		}
 	}
-	if want == m.kitty {
+	held := m.kitty
+	if want.key == held.key && want.cols == held.cols && want.rows == held.rows {
 		return m, nil
 	}
-	m.kitty = want
 	if img == nil {
-		if !kittyGraphics() {
+		m.kitty = want
+		if !kittyGraphics() || held.key == "" {
 			return m, nil
 		}
-		return m, func() tea.Msg { writeTerminal([]byte(kittyDelete())); return nil }
+		return m, func() tea.Msg { writeTerminal([]byte(kittyDelete(held.id))); return nil }
 	}
-	payload := kittyDelete() + kittyTransmit(img.png, want.cols, want.rows)
+	// The new picture goes up before the old one comes down, so there is
+	// no blank frame between them.
+	want.id = kittyImageIDs[0]
+	if held.key != "" && held.id == kittyImageIDs[0] {
+		want.id = kittyImageIDs[1]
+	}
+	m.kitty = want
+	payload := kittyTransmit(want.id, img.png, want.cols, want.rows)
+	if held.key != "" {
+		payload += kittyDelete(held.id)
+	}
 	return m, func() tea.Msg { writeTerminal([]byte(payload)); return nil }
 }
 
 // imageCaptionRows is the room under the picture for which printing it is.
 const imageCaptionRows = 2
 
-func kittyDelete() string {
-	return fmt.Sprintf("\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", kittyImageID)
+func kittyDelete(id int) string {
+	return fmt.Sprintf("\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id)
 }
 
 // kittyTransmit sends a PNG as a virtual placement of cols×rows cells, in
 // the chunks the protocol asks for. q=2 keeps the terminal from answering,
 // which would otherwise arrive as keypresses.
-func kittyTransmit(data []byte, cols, rows int) string {
+func kittyTransmit(id int, data []byte, cols, rows int) string {
 	enc := base64.StdEncoding.EncodeToString(data)
 	var b strings.Builder
 	const chunk = 4096
@@ -677,7 +693,7 @@ func kittyTransmit(data []byte, cols, rows int) string {
 		}
 		if i == 0 {
 			fmt.Fprintf(&b, "\x1b_Ga=T,U=1,f=100,q=2,i=%d,c=%d,r=%d,m=%d;%s\x1b\\",
-				kittyImageID, cols, rows, more, enc[i:end])
+				id, cols, rows, more, enc[i:end])
 		} else {
 			fmt.Fprintf(&b, "\x1b_Gm=%d;%s\x1b\\", more, enc[i:end])
 		}
@@ -688,12 +704,12 @@ func kittyTransmit(data []byte, cols, rows int) string {
 // placeholderRows are the lines that draw the picture: each row's first cell
 // names its row and column with diacritics, and the rest inherit from the
 // cell to their left, a column further along.
-func placeholderRows(cols, rows int) []string {
+func placeholderRows(id, cols, rows int) []string {
 	out := make([]string, rows)
 	cell := string(rune(0x10EEEE))
 	for r := 0; r < rows; r++ {
 		var b strings.Builder
-		fmt.Fprintf(&b, "\x1b[38;5;%dm", kittyImageID)
+		fmt.Fprintf(&b, "\x1b[38;5;%dm", id)
 		b.WriteString(cell)
 		b.WriteRune(placeholderDiacritics[r])
 		b.WriteRune(placeholderDiacritics[0])
@@ -735,7 +751,7 @@ func (m Model) infoImageLines(width int) []string {
 	case m.kitty.key != m.shownKey():
 		lines = wrapStyled("drawing…", width, muted)
 	default:
-		lines = placeholderRows(m.kitty.cols, m.kitty.rows)
+		lines = placeholderRows(m.kitty.id, m.kitty.cols, m.kitty.rows)
 		for i := range lines {
 			lines[i] += strings.Repeat(" ", maxInt(width-m.kitty.cols, 0))
 		}

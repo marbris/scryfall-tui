@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -46,7 +47,7 @@ func TestImageFitKeepsTheCardsShape(t *testing.T) {
 }
 
 func TestPlaceholdersNameEachRowOnce(t *testing.T) {
-	rows := placeholderRows(3, 2)
+	rows := placeholderRows(219, 3, 2)
 	if len(rows) != 2 {
 		t.Fatalf("%d rows", len(rows))
 	}
@@ -68,7 +69,7 @@ func TestPlaceholdersNameEachRowOnce(t *testing.T) {
 
 func TestTransmitIsChunked(t *testing.T) {
 	data := make([]byte, 10000)
-	got := kittyTransmit(data, 10, 7)
+	got := kittyTransmit(219, data, 10, 7)
 	if !strings.HasPrefix(got, "\x1b_Ga=T,U=1,f=100,q=2,i=219,c=10,r=7,m=1;") {
 		t.Errorf("first chunk: %.60q", got)
 	}
@@ -388,6 +389,49 @@ func TestFTurnsADoubleFacedCardOver(t *testing.T) {
 	}
 	if m = drive(m, "f"); m.shownKey() != "mid" {
 		t.Errorf("a second f showed %q, want the front again", m.shownKey())
+	}
+}
+
+// The front and back are the same size, so their placeholders were the same
+// text under the same number: Bubbletea didn't redraw them, and the terminal
+// left them blank once the front was taken away. Each new picture goes up
+// under the other number, so the rows are new text, and the old one comes
+// down after it.
+func TestFDrawsTheBackAtOnceNotABlankSpace(t *testing.T) {
+	m := printingView(t, 160)
+	sent := withKitty(t, true)
+	cp, _, _ := m.shown()
+	cp.list[1].CardFaces = []mtg.Face{
+		{Name: "Delver of Secrets", ImageURIs: mtg.ImageURIs{Normal: "f.jpg"}},
+		{Name: "Insectile Aberration", ImageURIs: mtg.ImageURIs{Normal: "b.jpg"}},
+	}
+	m.pictures.put("mid.1", &picture{state: imgReady, png: []byte("back"), w: 488, h: 680}, "")
+	front := m.kitty
+
+	turn := func(m Model, k string) Model {
+		*sent = nil
+		m, cmd := press(m, k)
+		settle(m, cmd)
+		return m
+	}
+	for i, k := range []string{"f", "f", "L", "H"} {
+		before, rows := m.kitty, m.infoImageLines(40)[0]
+		m = turn(m, k)
+		if m.kitty.id == before.id {
+			t.Errorf("%d: %s put the new picture up under the same number, %d", i, k, before.id)
+		}
+		if m.infoImageLines(40)[0] == rows {
+			t.Errorf("%d: after %s the picture's rows are the same text, so they aren't redrawn", i, k)
+		}
+		all := strings.Join(*sent, "")
+		up := strings.Index(all, fmt.Sprintf("a=T,U=1,f=100,q=2,i=%d,", m.kitty.id))
+		down := strings.Index(all, fmt.Sprintf("a=d,d=I,i=%d,", before.id))
+		if up < 0 || down < up {
+			t.Errorf("%d: %s sent %.120q, want the new picture up, then the old one down", i, k, all)
+		}
+	}
+	if m.kitty.key != front.key {
+		t.Errorf("back where it started, the terminal holds %q, want %q", m.kitty.key, front.key)
 	}
 }
 

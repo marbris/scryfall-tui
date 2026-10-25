@@ -172,7 +172,7 @@ func (m Model) quit() tea.Cmd {
 	SaveQueryHistory(m.history)
 	// The terminal outlives ttr; the picture it was holding for gx needn't.
 	if m.kitty.key != "" {
-		writeTerminal([]byte(kittyDelete()))
+		writeTerminal([]byte(kittyDelete(m.kitty.id)))
 	}
 	return tea.Quit
 }
