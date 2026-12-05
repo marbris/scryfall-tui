@@ -135,9 +135,11 @@ func (m *Model) complete(comp **tagCompletion, value string, set func(string) st
 		m.notice = "no tags yet to complete from"
 		return
 	}
+	// Case doesn't count, nor the quote a name with a space is given.
 	var fits []string
+	typed := strings.ToLower(strings.TrimPrefix(word, `"`))
 	for _, t := range known {
-		if strings.HasPrefix(t, word) {
+		if strings.HasPrefix(strings.ToLower(strings.TrimPrefix(t, `"`)), typed) {
 			fits = append(fits, t)
 		}
 	}
@@ -161,16 +163,112 @@ var otagFields = []string{"otag:", "oracletag:", "function:"}
 // typed — otag:remo, -otag:ra, (function:card- — into what comes before
 // the tag's name and the name so far.
 func otagWord(value string) (before, word string, ok bool) {
-	start := strings.LastIndex(value, " ") + 1
+	before, word, _, ok = fieldWord(value, otagFields)
+	return before, word, ok
+}
+
+// fieldWord splits a query whose last word is one of fields being typed —
+// tag:ra, -ctag:"real, (otag:remo — into what comes before the value, the
+// value so far, and the field it is.
+func fieldWord(value string, fields []string) (before, word, field string, ok bool) {
+	start := lastWordStart(value)
 	token := value[start:]
 	lead := len(token) - len(strings.TrimLeft(token, "-("))
-	for _, f := range otagFields {
+	for _, f := range fields {
 		if rest := token[lead:]; len(rest) >= len(f) && strings.EqualFold(rest[:len(f)], f) {
 			cut := start + lead + len(f)
-			return value[:cut], strings.ToLower(value[cut:]), true
+			return value[:cut], strings.ToLower(value[cut:]), strings.ToLower(f), true
 		}
 	}
-	return "", "", false
+	return "", "", "", false
+}
+
+// lastWordStart is where the last word of a query starts: after the last
+// space that isn't inside quotes, so ctag:"real ra is one word.
+func lastWordStart(value string) int {
+	start, quoted := 0, false
+	for i, r := range value {
+		switch {
+		case r == '"':
+			quoted = !quoted
+		case r == ' ' && !quoted:
+			start = i + 1
+		}
+	}
+	return start
+}
+
+// filterFields are the / filter's keywords that tab completes.
+var filterFields = append([]string{"tag:", "ctag:"}, otagFields...)
+
+// canCompleteInFilter reports whether tab in the / prompt would complete
+// a tag:, ctag: or otag: being typed.
+func (m Model) canCompleteInFilter(p *panel) bool {
+	if !p.filtering || p.cardsView() == nil {
+		return false
+	}
+	_, _, _, ok := fieldWord(p.filterInput.Value(), filterFields)
+	return ok
+}
+
+// completeInFilter is tab (delta 1) or shift+tab (-1) in the / prompt, on
+// a tag:, ctag: or otag: word: your tags (and the ones lent to the list),
+// the computed tags, or Scryfall Tagger's.
+func (m *Model) completeInFilter(p *panel, delta int) {
+	value := p.filterInput.Value()
+	before, word, field, ok := fieldWord(value, filterFields)
+	if !ok {
+		return
+	}
+	var known []string
+	switch field {
+	case "tag:":
+		known = m.knownTags()
+		if l := p.cardsView(); l != nil {
+			seen := map[string]bool{}
+			for _, t := range known {
+				seen[t] = true
+			}
+			for _, c := range effectiveAll(l.all, l.lenderKey()) {
+				for _, t := range c.AllTags() {
+					if !seen[t] {
+						seen[t] = true
+						known = append(known, t)
+					}
+				}
+			}
+			sort.Strings(known)
+		}
+	case "ctag:":
+		for _, t := range globalTags.ctags {
+			known = append(known, quoteName(t.Name))
+		}
+		sort.Strings(known)
+		if len(known) == 0 {
+			m.notice = "no computed tags yet: T f keeps a filter as one"
+			return
+		}
+	default:
+		if tagger.Current() == nil {
+			m.notice = "Scryfall Tagger's tags aren't in yet"
+			return
+		}
+		known = tagger.Current().Labels("")
+	}
+	set := func(s string) string {
+		p.filterInput.SetValue(s)
+		p.filterInput.CursorEnd()
+		return p.filterInput.Value()
+	}
+	m.complete(&p.filterComp, value, set, delta, before, word, known)
+}
+
+// quoteName is a name as the query language reads it as one word.
+func quoteName(name string) string {
+	if strings.ContainsAny(name, " ()") {
+		return `"` + strings.ReplaceAll(name, `"`, "") + `"`
+	}
+	return name
 }
 
 // canCompleteOtag reports whether tab in the search bar would complete an

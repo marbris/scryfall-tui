@@ -170,6 +170,9 @@ type panel struct {
 	otagAdd bool
 	// otagComp is tab completion under way of an otag: in the search bar.
 	otagComp *tagCompletion
+	// filterComp is tab completion under way of a tag:, ctag: or otag: in
+	// the / prompt.
+	filterComp *tagCompletion
 	// writeToNewPane remembers whether it was w or W that raised the
 	// save-as prompt, since the answer arrives long after the key.
 	writeToNewPane bool

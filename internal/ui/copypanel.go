@@ -42,7 +42,7 @@ func (m *Model) copyPanel() {
 	if len(stack) > 0 {
 		c.title = stack[len(stack)-1].title()
 	}
-	c.asking, c.tagComp, c.otagComp = askNone, nil, nil
+	c.asking, c.tagComp, c.otagComp, c.filterComp = askNone, nil, nil, nil
 	c.filtering, c.filterAll, c.filterAllBefore = false, false, nil
 	c.search.Blur()
 	c.askInput.Blur()

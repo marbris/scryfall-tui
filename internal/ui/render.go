@@ -703,7 +703,7 @@ func (m Model) barFocused() bool {
 		askFishNote, askFishToken:
 		return true
 	}
-	return p.searchOpen && p.search.Focused()
+	return p.filtering || (p.searchOpen && p.search.Focused())
 }
 
 // footerGroups is what the keys line shows: the two keys that reach

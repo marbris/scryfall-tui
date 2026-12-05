@@ -595,3 +595,86 @@ func TestCategoryNamesReadAsQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestTabInTheSlashFilterCompletesTagsCtagsAndOtags(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	withTagger(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	globalTags.keep(&computedTag{Name: "real dorks", Query: "t:creature"})
+	globalTags.keep(&computedTag{Name: "removal", Query: otagQuery("removal")})
+	p := m.ws.current()
+	l := p.cardsView()
+
+	// tag: from the list's tags; the list narrows as it fills in.
+	m = typeText(drive(m, "/"), "tag:ra")
+	m = drive(m, "tab")
+	if got := p.filterInput.Value(); got != "tag:ramp " {
+		t.Fatalf("tab made %q", got)
+	}
+	if l.count() != 3 {
+		t.Errorf("tag:ramp left %d cards", l.count())
+	}
+	// Several fit: listed, then walked.
+	m = typeText(m, "-tag:")
+	m = drive(m, "tab")
+	if !strings.Contains(m.notice, "ramp · removal · wincon") {
+		t.Errorf("notice %q", m.notice)
+	}
+	m = drive(m, "tab")
+	if got := p.filterInput.Value(); got != "tag:ramp -tag:ramp" {
+		t.Errorf("the walk shows %q", got)
+	}
+	m = drive(m, "esc")
+
+	// ctag: from the computed tags, quoted when the name has a space.
+	m = typeText(drive(m, "/"), "ctag:rea")
+	m = drive(m, "tab")
+	if got := p.filterInput.Value(); got != `ctag:"real dorks" ` {
+		t.Fatalf("tab made %q", got)
+	}
+	if l.count() != 3 {
+		t.Errorf("ctag:\"real dorks\" left %d cards", l.count())
+	}
+	m = drive(m, "esc")
+
+	// otag: from Scryfall Tagger.
+	m = typeText(drive(m, "/"), "(otag:ram")
+	m = drive(m, "tab")
+	if got := p.filterInput.Value(); got != "(otag:ramp " {
+		t.Errorf("tab made %q", got)
+	}
+	m = drive(m, "esc")
+
+	// Anywhere else tab does nothing, and types nothing.
+	m = typeText(drive(m, "/"), "elf")
+	m = drive(m, "tab")
+	if got := p.filterInput.Value(); got != "elf" {
+		t.Errorf("tab on a plain word made %q", got)
+	}
+}
+
+func TestWhileFilteringOnlyThePromptsKeysAreOffered(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	for _, expanded := range []bool{false, true} {
+		mm := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+		if expanded {
+			mm = drive(mm, "?")
+		}
+		mm = typeText(drive(mm, "/"), "elf")
+		view := stripANSI(mm.View())
+		for _, want := range []string{"enter keep the filter", "esc put back the filter before"} {
+			if !strings.Contains(view, want) {
+				t.Errorf("? %v: %q isn't offered:\n%s", expanded, want, view)
+			}
+		}
+		if strings.Contains(view, "complete the tag") || strings.Contains(view, "statistics") {
+			t.Errorf("? %v: keys the prompt doesn't have are offered:\n%s", expanded, view)
+		}
+		mm = typeText(mm, " tag:")
+		if view := stripANSI(mm.View()); !strings.Contains(view, "tab shift+tab complete the tag") {
+			t.Errorf("? %v: tab isn't offered on tag:\n%s", expanded, view)
+		}
+	}
+}

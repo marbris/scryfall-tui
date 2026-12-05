@@ -144,6 +144,11 @@ func (m Model) hintGroups() []hintGroup {
 			{"enter", "add and tag (empty: just add)"}, {"esc", "leave"}}}}
 	case askKeepFilter:
 		return []hintGroup{{"", keepFilterKeys(p)}}
+	}
+	if p.filtering {
+		return []hintGroup{{"", m.filterKeys(p)}}
+	}
+	switch p.asking {
 	case askFishNote:
 		return []hintGroup{{"", [][2]string{{"enter", "write it (empty: rub it out)"}, {"esc", "leave"}}}}
 	case askFishToken:
@@ -441,6 +446,16 @@ func (m Model) barKeys(p *panel) [][2]string {
 		out = append(out, hint("ask scryfall instead", keymap.Search, keymap.SearchScryfall))
 	}
 	return append(out, hint("leave the bar", keymap.Search, keymap.SearchBack))
+}
+
+// filterKeys is the / prompt's keys: tab only on a tag:, ctag: or otag:
+// being typed, where it completes.
+func (m Model) filterKeys(p *panel) [][2]string {
+	var out [][2]string
+	if m.canCompleteInFilter(p) {
+		out = append(out, [2]string{"tab shift+tab", "complete the tag"})
+	}
+	return append(out, [2]string{"enter", "keep the filter"}, [2]string{"esc", "put back the filter before"})
 }
 
 // addBarKeys is the i bar's keys, and T o's. Its keys are the prompt's own,

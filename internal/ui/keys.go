@@ -523,10 +523,23 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case "ctrl+c":
 		return m, m.quit()
+
+	case "tab", "shift+tab":
+		// Finishes a tag:, ctag: or otag: being typed; otherwise nothing.
+		if !m.canCompleteInFilter(p) {
+			return m, nil
+		}
+		delta := 1
+		if msg.String() == "shift+tab" {
+			delta = -1
+		}
+		m.completeInFilter(p, delta)
 	}
 
 	var cmd tea.Cmd
-	p.filterInput, cmd = p.filterInput.Update(msg)
+	if s := msg.String(); s != "tab" && s != "shift+tab" {
+		p.filterInput, cmd = p.filterInput.Update(msg)
+	}
 	if p.filterAll {
 		for _, q := range m.ws.panels {
 			if q.cardsView() != nil {

@@ -145,7 +145,8 @@ what the download doesn't have on Scryfall.
 `/` narrows the list in front of you as you type. Plain words match the name, the text, the type
 line and the tags. It takes the same syntax as a search, over the cards in the list, and `tag:`
 for your own tags, including the global tags, and `ctag:` for a filter kept as a tag
-(`ctag:"real ramp"`, see below). Anything it doesn't know is matched as plain text.
+(`ctag:"real ramp"`, see below). Anything it doesn't know is matched as plain text. `tab` after
+`tag:`, `ctag:` or `otag:` completes the name.
 
 ### Sorting
 
@@ -231,7 +232,7 @@ its rows are in the filter), and Tutor remembers which are open. Build a filter 
 | `ctrl+b` | clear the filter |
 | | on a row already in the filter, `ctrl+a` `ctrl+o` `ctrl+n` switch it to that join; the same key twice takes it out |
 | `ctrl+p` | show the odds of drawing each row in your opening hand |
-| `ctrl+t` | on a Scryfall Tagger tag: show it among your tags (again: take it out) · on a filter kept as a tag: take it out |
+| `ctrl+t` | on a Scryfall Tagger tag or any other category (*Red*, *Human*, *3*): show it among your tags (again: take it out) · on a filter kept as a tag: take it out |
 | `tab` | on your tags: sort them by name or by count · on Scryfall Tagger: the smallest tags, flat, or the tree |
 
 The list keeps its own keys while the panel is open, and `J` `K` still scroll the card beside it: `j` `k` move through the cards, `a` `x` add
@@ -252,7 +253,7 @@ it again for at least two, three or four.
 
 A filter you use often can be kept as a tag. Filter a list with `/`, the statistics or both, press
 `T f` and give it a name: `otag:ramp -o:treasure` with *Creature* taken out could be `real ramp`.
-It then sits among the tags in every list, in Scryfall Tagger's color, counting the cards the filter
+It then sits among the tags in every list, in a color of its own, counting the cards the filter
 would keep, and it follows your edits as you make them. Its filter shows under it when it's
 highlighted in the statistics, the info panel lists it with the card's tags, and `F` and the
 statistics filter by it like any other tag, as does `ctag:"real ramp"` in `/` (a filter kept as a
@@ -260,6 +261,9 @@ tag can use one too). Keeping a filter under a name you've used replaces it; `ct
 the statistics takes it out. Every one is listed in the `global tags` folder of the lists panel,
 with its filter in the info panel, and `d` there takes it out too, even one that counts nothing in
 the lists you have open. Nothing is written into your lists.
+
+`ctrl+t` on any category in the statistics keeps that one category as a tag the same way, named as a
+search would write it: *Red* becomes `c:r`, *Human* `t:human`, mana value *3* `mv=3`.
 
 ## Tagging
 
@@ -281,7 +285,8 @@ unless you ask (`T g`).
 - `space t` on a list stops it lending its tags, and again starts it. A list always sees its own
   tags.
 - `t` in the lists panel **pins** a list to the global tags, so it lends even when it isn't open.
-  Pinned lists show under a `global tags` folder at the top, with the filters kept as tags.
+  Pinned lists show under a `global tags` folder at the top, with the filters kept as tags. `d` on
+  a list there unpins it, as `t` does; the list itself is only deleted from its own row.
 
 In the statistics, a tag that only another list gives is drawn in its own color. A tag that both
 this list and another give opens with `enter` into `this list` and `other lists`.
@@ -634,7 +639,7 @@ library keeps its order.
 | `n` `r` | new list / rename |
 | `c` `C` | copy / copy with its considering list |
 | `y` `x` `p` | yank / cut / put into this folder |
-| `d` | delete; on a filter kept as a tag, take it out of the tags |
+| `d` | delete; under `global tags`: unpin a list, or take out a filter kept as a tag |
 | `t` | pin to the global tags, or unpin |
 | `gv` | git history |
 | `gx` | open a Moxfield deck on moxfield.com |
