@@ -2,13 +2,17 @@ package ui
 
 import (
 	"slices"
+	"sort"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 
 	"ttr/internal/deck"
 	"ttr/internal/keymap"
 	"ttr/internal/query"
 	"ttr/internal/state"
 	"ttr/internal/stats"
+	"ttr/internal/theme"
 )
 
 // Computed tags: a list's filter kept under a name.
@@ -314,14 +318,67 @@ func (m *Model) dropCtag(name string) {
 	m.refreshLists()
 }
 
+// takeOutCtag is d on a computed tag in the decks panel.
+func (m *Model) takeOutCtag(name string) {
+	t := globalTags.ctag(name)
+	if t == nil {
+		return
+	}
+	def := t.definition()
+	m.dropCtag(name)
+	m.notice = name + " no longer shows with the tags"
+	if _, ok := t.otag(); !ok && def != "" {
+		m.notice = name + " is taken out of the tags; its filter was " + def
+	}
+}
+
 // refreshLists re-narrows every list on screen, whose filters may hold a
-// computed tag that has just changed.
+// computed tag that has just changed, and redraws the decks panels, which
+// list the computed tags.
 func (m *Model) refreshLists() {
 	for _, p := range m.ws.panels {
 		for _, v := range p.stack {
-			if l, ok := v.(*cardList); ok {
+			switch l := v.(type) {
+			case *cardList:
+				l.refresh()
+			case *deckList:
 				l.refresh()
 			}
 		}
 	}
+}
+
+// ── In the decks panel ──────────────────────────────────────────
+
+// ctagEntries is the computed tags as rows of the decks panel's global tags
+// folder, by name, each named as its row in the statistics.
+func ctagEntries() []deckEntry {
+	var out []deckEntry
+	for _, t := range globalTags.ctags {
+		out = append(out, deckEntry{kind: entryCtag, name: globalTags.rowOf(t.Name).Name, slug: t.Name})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].slug) < strings.ToLower(out[j].slug) })
+	return out
+}
+
+// ctagInfo is the information panel for a computed tag's row in the decks
+// panel: what it is, its filter, and how to take it out.
+func ctagInfo(name string, width int) []string {
+	t := globalTags.ctag(name)
+	if t == nil {
+		return nil
+	}
+	dim := lipgloss.NewStyle().Foreground(theme.TextDim)
+	var out []string
+	if label, ok := t.otag(); ok {
+		out = append(out, wrapStyled("Scryfall Tagger tag, shown with the tags", width, dim)...)
+		out = append(out, wrapStyled("cards Tagger tags "+label, width, dim)...)
+	} else {
+		out = append(out, wrapStyled("computed tag: a card has it while this filter keeps it", width, dim)...)
+		out = append(out, wrapStyled(t.definition(), width, lipgloss.NewStyle().Foreground(theme.Info))...)
+	}
+	if t.loops {
+		out = append(out, wrapStyled("matches nothing: its filter uses its own name", width, lipgloss.NewStyle().Foreground(theme.Error))...)
+	}
+	return append(append(out, ""), mutedLines(keymap.Hint(keymap.Decks, keymap.DecksDelete)+": take out of the tags", width)...)
 }

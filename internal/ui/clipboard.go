@@ -34,7 +34,7 @@ func (m *Model) copyForMoxfield(p *panel) tea.Cmd {
 	case *deckList:
 		e, ok := v.current()
 		switch {
-		case !ok || e.kind == entryFolder || e.kind == entryUser:
+		case !ok || e.kind == entryFolder || e.kind == entryUser || e.kind == entryCtag:
 		case e.kind != entryLocal:
 			m.notice = "that deck is on Moxfield already — " + gotoHint(keymap.GotoImage) + " opens it"
 			return nil

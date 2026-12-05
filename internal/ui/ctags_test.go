@@ -338,3 +338,104 @@ func TestWhileNamingAFilterOnlyThePromptsKeysAreOffered(t *testing.T) {
 		}
 	}
 }
+
+// cursorOnSlug puts the decks panel's cursor on the row with a slug and kind.
+func cursorOnSlug(t *testing.T, l *deckList, kind entryKind, slug string) {
+	t.Helper()
+	for i, r := range l.rows {
+		if r.kind == kind && r.slug == slug {
+			l.cursor.at = i
+			return
+		}
+	}
+	t.Fatalf("no row %q among %v", slug, l.rows)
+}
+
+func TestTheGlobalTagsFolderListsEveryComputedTagAndDTakesOneOut(t *testing.T) {
+	isolate(t)
+	resetDecks(t)
+	freshGlobalTags(t)
+	m := openPanel(sized(160, 30), "d", "")
+	// Kept after the model is built, which reads the global tags afresh.
+	globalTags.keep(&computedTag{Name: "dorks", Query: "t:creature mv<=1"})
+	globalTags.keep(&computedTag{Name: "removal", Query: otagQuery("removal")})
+	saveCtags(globalTags.ctags)
+	m.refreshLists()
+
+	l := m.ws.current().top().(*deckList)
+	cursorOnSlug(t, l, entryFolder, globalTagsFolder)
+	m = drive(m, "enter")
+	view := stripANSI(m.View())
+	for _, want := range []string{"ctag:dorks", "otag:removal"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the global tags folder doesn't list %s:\n%s", want, view)
+		}
+	}
+	if strings.Contains(l.subtitle(), "2") {
+		t.Errorf("the computed tags count as decks: %q", l.subtitle())
+	}
+
+	// Its information: the filter, and what d does here.
+	cursorOnSlug(t, l, entryCtag, "dorks")
+	info := stripANSI(strings.Join(l.info(40), "\n"))
+	for _, want := range []string{"computed tag", "/t:creature mv<=1", "d: take out of the tags"} {
+		if !strings.Contains(info, want) {
+			t.Errorf("its information lacks %q:\n%s", want, info)
+		}
+	}
+	if view := stripANSI(m.View()); !strings.Contains(view, "d: take out of the tags") {
+		t.Errorf("the information panel doesn't show what d does:\n%s", view)
+	}
+
+	// The deck keys do nothing on it.
+	for _, k := range []string{"enter", "c", "y", "x", "t", "r"} {
+		m = drive(m, k)
+		if p := m.ws.current(); p.asking != askNone || l.moving != nil || len(m.ws.panels) != 1 {
+			t.Fatalf("%s did something on a computed tag (asking %v, moving %v, %d panels)", k, p.asking, l.moving, len(m.ws.panels))
+		}
+	}
+	if len(globalTags.ctags) != 2 {
+		t.Fatal("a deck key took a computed tag out")
+	}
+
+	// d takes it out, at once, and says what its filter was.
+	m = drive(m, "d")
+	if l.confirming != nil {
+		t.Fatal("d asks to confirm")
+	}
+	if globalTags.ctag("dorks") != nil || len(loadCtags()) != 1 {
+		t.Fatalf("dorks is still kept: %v", loadCtags())
+	}
+	if !strings.Contains(m.notice, "/t:creature mv<=1") {
+		t.Errorf("notice %q doesn't keep the filter", m.notice)
+	}
+	if view := stripANSI(m.View()); strings.Contains(view, "ctag:dorks") || !strings.Contains(view, "otag:removal") {
+		t.Errorf("the folder didn't follow:\n%s", view)
+	}
+
+	// The last one out takes the folder with it.
+	cursorOnSlug(t, l, entryCtag, "removal")
+	m = drive(m, "d")
+	for _, r := range l.rows {
+		if r.slug == globalTagsFolder {
+			t.Errorf("the global tags folder stays with nothing in it: %v", l.rows)
+		}
+	}
+}
+
+func TestTheDecksFilterFindsAComputedTag(t *testing.T) {
+	isolate(t)
+	resetDecks(t)
+	freshGlobalTags(t)
+	m := openPanel(sized(160, 30), "d", "")
+	globalTags.keep(&computedTag{Name: "real ramp", Query: "t:artifact"})
+	m.refreshLists()
+	l := m.ws.current().top().(*deckList)
+	l.setFilter("ramp")
+	if len(l.rows) != 1 || l.rows[0].kind != entryCtag {
+		t.Fatalf("filtering by ramp shows %v", l.rows)
+	}
+	if line := stripANSI(renderEntry(l.rows[0], 40, false)); !strings.Contains(line, "ctag:real ramp") || !strings.Contains(line, globalTagsFolder) {
+		t.Errorf("the row reads %q", line)
+	}
+}

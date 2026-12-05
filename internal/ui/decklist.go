@@ -2,6 +2,7 @@ package ui
 
 import (
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -40,6 +41,10 @@ const (
 	// entryUserDeck is one of a followed person's public decks, listed under
 	// them from the cache. A remote you haven't followed, one by one.
 	entryUserDeck
+	// entryCtag is a computed tag (ctags.go), listed in the global tags
+	// folder after the pinned lists, so one that counts nothing in the lists
+	// open still has a row to take it out from. Its slug is the tag's name.
+	entryCtag
 )
 
 func (k entryKind) letter() string {
@@ -48,6 +53,8 @@ func (k entryKind) letter() string {
 		return "R"
 	case entryUser:
 		return "U"
+	case entryCtag:
+		return "C"
 	}
 	return "L"
 }
@@ -290,7 +297,7 @@ func (l *deckList) refresh() {
 	// you happen to have shut.
 	if terms := filterTerms(l.filter); len(terms) > 0 {
 		var kept []deckEntry
-		for _, e := range l.all {
+		for _, e := range append(slices.Clone(l.all), ctagEntries()...) {
 			if matchesEntry(e, terms) {
 				e.depth = 0
 				kept = append(kept, e)
@@ -339,6 +346,12 @@ func (l *deckList) buildTree() []deckEntry {
 		case entryUserDeck:
 			leaves = append(leaves, leaf{e, userFolder(e.user)})
 		}
+	}
+	// The computed tags come after the pinned lists, whatever the order.
+	ctags := ctagEntries()
+	for _, e := range ctags {
+		leaves = append(leaves, leaf{e, globalTagsFolder})
+		hasTags = true
 	}
 
 	// The leaves each folder holds, and how many there are anywhere beneath it.
@@ -419,7 +432,15 @@ func (l *deckList) buildTree() []deckEntry {
 			}
 		}
 		ls := append([]deckEntry(nil), leavesByDir[dir]...)
-		sort.SliceStable(ls, func(i, j int) bool { return lessEntry(ls[i], ls[j], l.order) })
+		sort.SliceStable(ls, func(i, j int) bool {
+			if (ls[i].kind == entryCtag) != (ls[j].kind == entryCtag) {
+				return ls[j].kind == entryCtag
+			}
+			if ls[i].kind == entryCtag {
+				return false // ctagEntries has them in order already
+			}
+			return lessEntry(ls[i], ls[j], l.order)
+		})
 		for _, e := range ls {
 			e.depth = depth
 			out = append(out, e)
@@ -503,7 +524,7 @@ func (l *deckList) title() string { return "decks" }
 func (l *deckList) subtitle() string {
 	leaves := 0
 	for _, r := range l.rows {
-		if r.kind != entryFolder && r.kind != entryUser && !r.tagRef {
+		if r.kind != entryFolder && r.kind != entryUser && r.kind != entryCtag && !r.tagRef {
 			leaves++
 		}
 	}
@@ -577,8 +598,8 @@ type deckCols struct {
 func measureDeckCols(rows []deckEntry, width int) deckCols {
 	var c deckCols
 	for _, e := range rows {
-		if e.kind == entryFolder || e.kind == entryUser {
-			continue // folders draw their own row, without these columns
+		if e.kind == entryFolder || e.kind == entryUser || e.kind == entryCtag {
+			continue // folders and computed tags draw their own rows, without these columns
 		}
 		c.pips = maxInt(c.pips, textWidth(manaPips(e.colours)))
 		c.count = maxInt(c.count, textWidth(entryCount(e)))
@@ -643,6 +664,9 @@ func renderEntryCols(e deckEntry, cols deckCols, width int, under bool) string {
 
 	if e.kind == entryFolder || e.kind == entryUser {
 		return renderFolderRow(e, indent, width, under)
+	}
+	if e.kind == entryCtag {
+		return renderCtagRow(e, indent, width, under)
 	}
 
 	dim := lipgloss.NewStyle().Foreground(theme.TextDim)
@@ -747,6 +771,28 @@ func renderFolderRow(e deckEntry, indent string, width int, under bool) string {
 	return line
 }
 
+// renderCtagRow draws a computed tag as its row in the statistics reads, in
+// Tagger's colour: ctag:real ramp, or otag:ramp. In a filtered list, where
+// the folder is gone, the folder's name stands beside it as a deck's does.
+func renderCtagRow(e deckEntry, indent string, width int, under bool) string {
+	style := lipgloss.NewStyle().Foreground(theme.Info)
+	if under {
+		style = style.Foreground(theme.SelectionFg).Bold(true)
+	}
+	suffix := ""
+	if e.depth == 0 && textWidth(e.name)+textWidth(globalTagsFolder)+2 <= width {
+		suffix = "  " + globalTagsFolder
+	}
+	line := style.Render(fit(indent+e.name+suffix, width))
+	if suffix != "" && !under {
+		line = style.Render(e.name) + lipgloss.NewStyle().Foreground(theme.TextDim).Render(fit(suffix, width-textWidth(e.name)))
+	}
+	if under {
+		return highlightLine(line, width, theme.SelectionBg)
+	}
+	return line
+}
+
 // shortAge is how long ago, in one or two characters plus a unit. Empty for
 // things that have no date, rather than a dash that reads as a value.
 func shortAge(t time.Time) string {
@@ -814,7 +860,7 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 		}
 
 	case keymap.DecksCopy:
-		if e, ok := l.current(); ok && e.kind != entryFolder && e.kind != entryUser {
+		if e, ok := l.current(); ok && e.kind != entryFolder && e.kind != entryUser && e.kind != entryCtag {
 			return true, copyEntry(e)
 		}
 
@@ -854,6 +900,12 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 		if !ok || e.kind == entryFolder || e.kind == entryUserDeck {
 			// A folder goes when its last deck does; a person's deck goes
 			// when you stop following them.
+			return true, nil
+		}
+		if e.kind == entryCtag {
+			// As ctrl+t on its row in the statistics: no confirming, and
+			// the notice keeps the filter, to keep it again with.
+			m.takeOutCtag(e.slug)
 			return true, nil
 		}
 		if e.kind == entryLocal {
@@ -897,6 +949,8 @@ func (l *deckList) currentFolder() string {
 		return folderOf(e.slug)
 	case entryRemote, entryUser, entryUserDeck:
 		return moxFolder
+	case entryCtag:
+		return globalTagsFolder
 	}
 	return ""
 }
@@ -921,7 +975,11 @@ func (l *deckList) info(width int) []string {
 	switch e.kind {
 	case entryFolder:
 		out = append(out, wrapStyled("folder", width, dim)...)
-		out = append(out, wrapStyled(itoa(e.count)+" decks inside", width, dim)...)
+		if e.slug == globalTagsFolder {
+			out = append(out, wrapStyled("the lists pinned to the global tags, and the computed tags", width, dim)...)
+		} else {
+			out = append(out, wrapStyled(itoa(e.count)+" decks inside", width, dim)...)
+		}
 		state := "enter: collapse"
 		if !e.open {
 			state = "enter: expand"
@@ -974,6 +1032,8 @@ func (l *deckList) info(width int) []string {
 		for _, line := range []string{"enter: look", "c: copy deck", "C: copy deck & considering"} {
 			out = append(out, mutedLines(line, width)...)
 		}
+	case entryCtag:
+		out = append(out, ctagInfo(e.slug, width)...)
 	case entryUser:
 		out = append(out, wrapStyled("Moxfield user", width, dim)...)
 		out = append(out, wrapStyled(itoa(e.count)+" public decks", width, dim)...)
