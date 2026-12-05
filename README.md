@@ -230,7 +230,7 @@ its rows are in the filter), and Tutor remembers which are open. Build a filter 
 | `ctrl+b` | clear the filter |
 | | on a row already in the filter, `ctrl+a` `ctrl+o` `ctrl+n` switch it to that join; the same key twice takes it out |
 | `ctrl+p` | show the odds of drawing each row in your opening hand |
-| `ctrl+t` | on a Scryfall Tagger tag: show it among your tags (again: take it out) · on a filter kept as a tag: take it out · elsewhere, with a filter: keep the filter as a tag (see *Filters as tags*) |
+| `ctrl+t` | on a Scryfall Tagger tag: show it among your tags (again: take it out) · on a filter kept as a tag: take it out |
 
 The list keeps its own keys while the panel is open, and `J` `K` still scroll the card beside it: `j` `k` move through the cards, `a` `x` add
 and remove, `esc` clears the filters a step at a time, `h` `l` move between lists and `e` `E`
@@ -249,7 +249,7 @@ it again for at least two, three or four.
 ### Filters as tags
 
 A filter you use often can be kept as a tag. Filter a list with `/`, the statistics or both, press
-`ctrl+t` and give it a name: `otag:ramp -o:treasure` with *Creature* taken out could be `real ramp`.
+`T f` and give it a name: `otag:ramp -o:treasure` with *Creature* taken out could be `real ramp`.
 It then sits among the tags in every list, in Scryfall Tagger's color, counting the cards the filter
 would keep, and it follows your edits as you make them. Its filter shows under it when it's
 highlighted in the statistics, the info panel lists it with the card's tags, and `F` and the
@@ -299,6 +299,7 @@ list: the cards selected with `v`, or every card showing, so filter first to bri
 | `T g` | the global tags, written into the editing list |
 | `T X` | clear every tag from the editing list's copies of this list's cards (or the `v` picks) |
 | `T r` | rename a tag on every card of the editing list: type `old/new` (`tab` completes) |
+| `T f` | keep this list's filter as a tag, in every list (see *Filters as tags*). It writes into no list, so it needs no editing list |
 
 `T t`, `T a` and `T g` ask which tags to bring: type one or a few (`tab` completes), or leave it
 empty for all of them. Each of these is one step for `u` to undo.
@@ -571,7 +572,6 @@ ttr cache clear [kind]          # delete it, all of it or one kind
 | Key | Does |
 | --- | --- |
 | `/` | filter as you type: plain words, or some of Scryfall's syntax (see *Filtering*) |
-| `ctrl+t` | keep the filter as a tag (see *Filters as tags*) |
 | `.` `>` | next / previous first sort |
 | `,` `<` | next / previous second sort |
 | `alt+.` `alt+,` | reverse the first / second sort |
@@ -581,6 +581,7 @@ ttr cache clear [kind]          # delete it, all of it or one kind
 | `x` | remove a copy from the editing list |
 | `t` | tag the selection in the editing list (`tab` completes) |
 | `T` `t` `a` `o` `O` `g` | tag the editing list from a whole list, Scryfall Tagger or the global tags |
+| `T` `f` | keep the filter as a tag (see *Filters as tags*) |
 | `c` | make the card the editing deck's commander |
 | `u` | undo |
 | `y` `p` | yank the selection / put it into this list |

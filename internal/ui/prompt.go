@@ -46,7 +46,7 @@ const (
 	askGlobalTags
 	// askRenameTag is T r: old/new, a tag renamed across the editing deck.
 	askRenameTag
-	// askKeepFilter is ctrl+t on a filtered list: the name to keep its
+	// askKeepFilter is T f on a filtered list: the name to keep its
 	// filter under, as a computed tag (panel.keeping).
 	askKeepFilter
 )

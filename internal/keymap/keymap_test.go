@@ -211,6 +211,21 @@ func TestARenamedActionStillMoves(t *testing.T) {
 	}
 }
 
+func TestARetiredActionIsIgnoredQuietly(t *testing.T) {
+	// ctrl+t kept a list's filter in 11.2.0 only; T f does now.
+	isolate(t)
+	write(t, `{"cards": {"keep-filter": "ctrl+g"}}`)
+	if err := Load(); err != nil {
+		t.Fatalf("a retired action warned: %v", err)
+	}
+	if got := Lookup(Cards, "ctrl+g"); got != "" {
+		t.Errorf("ctrl+g is %q", got)
+	}
+	if got := Lookup(TagMove, "f"); got != TagMoveKeepFilter {
+		t.Errorf("T f is %q", got)
+	}
+}
+
 func TestTheStatisticsLeaveTheCardItsScrollKeys(t *testing.T) {
 	// The statistics are looked up before the workspace while they're up,
 	// so a key of theirs that is also the card's scroll would take it.

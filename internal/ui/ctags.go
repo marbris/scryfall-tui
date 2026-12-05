@@ -13,7 +13,7 @@ import (
 
 // Computed tags: a list's filter kept under a name.
 //
-// ctrl+t on a list with a filter asks for a name and keeps the filter —
+// T f on a list with a filter asks for a name and keeps the filter —
 // the / text and the statistics categories both — as a tag: "real ramp"
 // for /otag:ramp -o:treasure · [Mana Value 0 ∨ 1 ∨ 2]. It sits among the
 // tags in Tagger's colour, in every list, and a card has it while the filter
@@ -21,7 +21,8 @@ import (
 // out from the card each time, so it follows edits, borrowed tags and new
 // Tagger data as they come.
 //
-// A Scryfall Tagger tag shown with the tags (ctrl+t on a Tagger row) is one
+// ctrl+t in the statistics shows a Scryfall Tagger row's tag with the tags,
+// and takes one out from its row there. A Tagger tag shown with the tags is one
 // of them, named for the tag, whose filter is otag:X. It keeps the otag
 // row's path, so a filter on it and F's picks read as they did before
 // computed tags.
@@ -264,7 +265,7 @@ func filterOf(l *cardList) (*computedTag, bool) {
 	return &computedTag{Query: strings.TrimSpace(l.filter), Stats: saveClauses(l.statFilter)}, true
 }
 
-// askKeepFilter is ctrl+t on a filtered list: a name for its filter.
+// askKeepFilter is T f on a filtered list: a name for its filter.
 func (m *Model) askKeepFilter(p *panel, l *cardList) bool {
 	t, ok := filterOf(l)
 	if !ok {
@@ -291,7 +292,7 @@ func (m *Model) keepFilter(t *computedTag, name string) {
 	if globalTags.keep(t) {
 		m.notice = name + " is replaced with " + t.definition()
 	} else {
-		m.notice = name + " is kept with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on its row takes it out"
+		m.notice = name + " is kept with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on its row in the statistics takes it out"
 	}
 	saveCtags(globalTags.ctags)
 	m.refreshLists()

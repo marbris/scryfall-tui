@@ -102,9 +102,6 @@ const (
 	CardsWrite     Action = "write"
 	CardsWriteNew  Action = "write-new"
 	CardsTagMove   Action = "tag-move"
-	// CardsKeepFilter is ctrl+t: the list's filter kept as a computed tag.
-	// With the statistics up their ctrl+t (StatsOtag) does it instead.
-	CardsKeepFilter Action = "keep-filter"
 
 	DecksSortNext   Action = "sort.next"
 	DecksSortPrev   Action = "sort.prev"
@@ -180,6 +177,9 @@ const (
 	TagMoveGlobal  Action = "global"
 	TagMoveClear   Action = "clear"
 	TagMoveRename  Action = "rename"
+	// TagMoveKeepFilter is T f: the list's filter kept as a computed tag,
+	// written into no deck.
+	TagMoveKeepFilter Action = "keep-filter"
 
 	SearchNextTarget  Action = "target.next"
 	SearchPrevTarget  Action = "target.prev"
@@ -256,9 +256,6 @@ var defaults = []binding{
 	{Cards, CardsWriteNew, k("W")},
 	// T is a prefix: the tags of a whole list at once, moved between lists.
 	{Cards, CardsTagMove, k("T")},
-	// The same key as the statistics' ctrl+t, which keeps the filter too
-	// on a row that isn't a tag of Tagger's or a computed one.
-	{Cards, CardsKeepFilter, k("ctrl+t")},
 
 	{Decks, DecksSortNext, k(".")},
 	{Decks, DecksSortPrev, k(">")},
@@ -347,6 +344,7 @@ var defaults = []binding{
 	{TagMove, TagMoveGlobal, k("g")},
 	{TagMove, TagMoveClear, k("X")},
 	{TagMove, TagMoveRename, k("r")},
+	{TagMove, TagMoveKeepFilter, k("f")},
 
 	{Search, SearchNextTarget, k("tab")},
 	{Search, SearchPrevTarget, k("shift+tab")},
@@ -378,6 +376,8 @@ var retired = map[Scope]map[string]bool{
 	// in 11.0.0: they fold instead.
 	// odds.prev went with ctrl+p: ctrl+p steps on round to the counts.
 	Stats: {"back": true, "group.next": true, "group.prev": true, "odds.prev": true},
+	// ctrl+t on a list kept its filter as a tag in 11.2.0 only; T f does.
+	Cards: {"keep-filter": true},
 }
 
 // The keymap in force: each scope's actions and their keys, and the same

@@ -357,15 +357,13 @@ const (
 	ctrlTShowOtag
 	// ctrlTDrop takes the computed tag under it out of the tags.
 	ctrlTDrop
-	// ctrlTKeep keeps the counted list's filter as a computed tag.
-	ctrlTKeep
 )
 
 // ctrlTUnder is what ctrl+t would do on the highlighted row, and the name
 // it would do it to. On a Scryfall Tagger row, or an otag row among the
 // tags, it shows that tag with the tags or takes it out; on a computed
-// tag's row it takes it out; anywhere else it keeps the filter, if the list
-// has one.
+// tag's row it takes it out; anywhere else nothing. Keeping the list's
+// filter as a tag is T f's, not a row's.
 func (m Model) ctrlTUnder() (ctrlT, string) {
 	r, ok := m.statUnder()
 	if !ok {
@@ -384,9 +382,6 @@ func (m Model) ctrlTUnder() (ctrlT, string) {
 	if name, ok := stats.CtagName(r); ok {
 		return ctrlTDrop, name
 	}
-	if _, ok := filterOf(m.statList()); ok {
-		return ctrlTKeep, ""
-	}
 	return ctrlTNone, ""
 }
 
@@ -397,8 +392,6 @@ func (m Model) ctrlTHint() (string, bool) {
 		return "show with the tags", true
 	case ctrlTDrop:
 		return "take out of the tags", true
-	case ctrlTKeep:
-		return "keep the filter as a tag", true
 	}
 	return "", false
 }
@@ -419,11 +412,6 @@ func (m *Model) statsCtrlT() bool {
 	case ctrlTDrop:
 		m.dropCtag(name)
 		m.notice = name + " no longer shows with the tags"
-	case ctrlTKeep:
-		p := m.ws.current()
-		if p == nil || !m.askKeepFilter(p, m.statList()) {
-			return false
-		}
 	default:
 		return false
 	}
@@ -566,7 +554,7 @@ func (m *Model) statsKey(key string) bool {
 			return false
 		}
 	case keymap.StatsOtag:
-		// On a Tagger tag or a computed tag, or with a filter to keep.
+		// Only on a Tagger tag, or an otag or computed tag among the tags.
 		if !m.statsCtrlT() {
 			return false
 		}

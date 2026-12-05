@@ -683,15 +683,6 @@ func (l *cardList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 	case keymap.CardsTagMove:
 		m.tagPrefix = true
 
-	case keymap.CardsKeepFilter:
-		// While the statistics are up their ctrl+t keeps the filter of the
-		// list they count, and only when it has one, so it isn't this list's.
-		if m.stats.open && m.statList() != nil {
-			return false, nil
-		}
-		if !m.askKeepFilter(p, l) {
-			return false, nil
-		}
 	default:
 		return false, nil
 	}
@@ -738,10 +729,6 @@ func (l *cardList) keys() []hintGroup {
 			keymap.CardsSort2Next, keymap.CardsSort2Prev),
 		hint("flip sort 1/2", keymap.Cards, keymap.CardsSort1Dir, keymap.CardsSort2Dir),
 		hint("filter/all lists", keymap.Cards, keymap.CardsFilter, keymap.CardsFilterAll),
-	}
-	// ctrl+t keeps the filter as a tag, so only with a filter to keep.
-	if _, ok := filterOf(l); ok {
-		nav = append(nav, hint("keep the filter as a tag", keymap.Cards, keymap.CardsKeepFilter))
 	}
 
 	sel := [][2]string{

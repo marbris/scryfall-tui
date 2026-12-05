@@ -407,7 +407,7 @@ func OtagLabel(r Row) (string, bool) {
 	return strings.CutPrefix(r.Path, otagPathPrefix)
 }
 
-// A computed tag is a filter kept under a name (ctrl+t on a list with a
+// A computed tag is a filter kept under a name (T f on a list with a
 // filter): it sits among the tags in Tagger's colour, as the otags do, and
 // a card has it while the filter would keep the card. What the filter is
 // lives with the caller, which hands each row its test; the paths start

@@ -27,17 +27,17 @@ func slashFilter(m Model, q string) Model {
 	return drive(typeText(drive(m, "/"), q), "enter")
 }
 
-// keepAs answers ctrl+t's prompt with a name.
+// keepAs answers T f's prompt with a name.
 func keepAs(t *testing.T, m Model, name string) Model {
 	t.Helper()
-	m = drive(m, "ctrl+t")
+	m = drive(m, "T", "f")
 	if p := m.ws.current(); p.asking != askKeepFilter {
-		t.Fatalf("ctrl+t didn't ask for a name (asking %v, notice %q)", p.asking, m.notice)
+		t.Fatalf("T f didn't ask for a name (asking %v, notice %q)", p.asking, m.notice)
 	}
 	return drive(typeText(m, name), "enter")
 }
 
-func TestCtrlTKeepsTheSlashFilterAsATagAmongTheTags(t *testing.T) {
+func TestTFKeepsTheSlashFilterAsATagAmongTheTags(t *testing.T) {
 	isolate(t)
 	freshGlobalTags(t)
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
@@ -77,8 +77,13 @@ func TestATagKeptFromTheStatisticsKeepsBothFilters(t *testing.T) {
 	m = slashFilter(m, "mv<=1")
 	m = pointStat(t, drive(m, "s"), stats.TypeGroup, "Creature")
 	m = drive(m, "ctrl+a")
-	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "keep the filter as a tag") {
-		t.Fatalf("ctrl+t isn't offered on a filtered list's Creature row: %s", hints)
+	// T f keeps it with the statistics up; their ctrl+t is a row's, and
+	// does nothing on Creature.
+	if hints := strings.Join(flatHints(m.statsHints()), " "); strings.Contains(hints, "ctrl+t") {
+		t.Errorf("ctrl+t is offered on the Creature row: %s", hints)
+	}
+	if m = drive(m, "ctrl+t"); m.ws.current().asking != askNone {
+		t.Fatal("ctrl+t on a plain row asked for a name")
 	}
 	m = keepAs(t, m, "dorks")
 	kept := globalTags.ctag("dorks")
@@ -235,25 +240,38 @@ func flatHints(keys [][2]string) []string {
 
 // ── Hints ───────────────────────────────────────────────────────
 
-func TestCtrlTIsOfferedOnAListOnlyWithAFilter(t *testing.T) {
+func TestTFIsOfferedOnlyWithAFilterAndNeedsNoEditingDeck(t *testing.T) {
 	isolate(t)
 	freshGlobalTags(t)
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
-	m = drive(m, "?")
-	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") {
-		t.Errorf("offered with no filter:\n%s", view)
+	// T's menu, at the top, is drawn whether ? is on or not.
+	m = drive(m, "T")
+	if view := stripANSI(m.View()); strings.Contains(view, "keep this list's filter") || !strings.Contains(view, "editing deck") {
+		t.Errorf("T's menu without a filter:\n%s", view)
 	}
-	if m = drive(m, "ctrl+t"); m.ws.current().asking != askNone {
-		t.Error("ctrl+t asked for a name with no filter to keep")
+	if m = drive(m, "f"); m.ws.current().asking != askNone || !strings.Contains(m.notice, "no filter") {
+		t.Errorf("T f with no filter: asking %v, notice %q", m.ws.current().asking, m.notice)
 	}
 	m = slashFilter(m, "t:creature")
-	if view := stripANSI(m.View()); strings.Count(view, "keep the filter as a tag") != 1 {
-		t.Errorf("want it offered once under the list:\n%s", view)
+	m = drive(m, "T")
+	if view := stripANSI(m.View()); strings.Count(view, "keep this list's filter as a tag (no deck)") != 1 {
+		t.Errorf("T's menu with a filter doesn't offer f once:\n%s", view)
 	}
-	// With ? off it's one of the list's keys like the rest: not shown.
-	m = drive(m, "?")
-	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") {
-		t.Errorf("offered with ? off:\n%s", view)
+	// No deck is being edited, and T f works anyway: it writes into none.
+	if target, _ := m.editTarget(); target != nil {
+		t.Fatal("the test needs no editing deck")
+	}
+	if m = drive(m, "f"); m.ws.current().asking != askKeepFilter {
+		t.Errorf("T f didn't ask for a name (notice %q)", m.notice)
+	}
+	// ctrl+t is no longer a list key: with a filter and the statistics
+	// closed it neither asks nor is offered.
+	m = drive(m, "esc", "?")
+	if view := stripANSI(m.View()); strings.Contains(view, "ctrl+t") || strings.Contains(view, "keep the filter") {
+		t.Errorf("ctrl+t offered on the list:\n%s", view)
+	}
+	if m = drive(m, "ctrl+t"); m.ws.current().asking != askNone {
+		t.Error("ctrl+t on the list asked for a name")
 	}
 }
 
@@ -274,13 +292,11 @@ func TestWithTheStatisticsUpCtrlTIsOfferedByTheRowUnderIt(t *testing.T) {
 	if view := stripANSI(m.View()); !strings.Contains(view, "show with the tags") {
 		t.Errorf("not offered on a Tagger row:\n%s", view)
 	}
-	// With a filter, on a plain row: keep it — offered once, in the
-	// statistics' column, not in the list's too.
+	// With a filter, on a plain row: still nothing — keeping it is T f's.
 	m = slashFilter(m, "sol")
 	m = pointStat(t, m, stats.TypeGroup, "Instant")
-	view := stripANSI(m.View())
-	if strings.Count(view, "keep the filter as a tag") != 1 {
-		t.Errorf("want keep the filter offered once:\n%s", view)
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") || strings.Contains(view, "ctrl+t") {
+		t.Errorf("ctrl+t offered on a plain row with a filter:\n%s", view)
 	}
 	m = keepAs(t, m, "rocks")
 	// On the computed tag's row: take it out.
@@ -301,7 +317,7 @@ func TestWhileNamingAFilterOnlyThePromptsKeysAreOffered(t *testing.T) {
 		if expanded {
 			mm = drive(mm, "?")
 		}
-		mm = drive(mm, "ctrl+t")
+		mm = drive(mm, "T", "f")
 		view := stripANSI(mm.View())
 		for _, want := range []string{"keep the filter as:", "keep /t:creature as a tag", "leave"} {
 			if !strings.Contains(view, want) {

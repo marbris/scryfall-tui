@@ -26,6 +26,8 @@ import (
 //	T g  the global tags made the editing deck's own
 //	T X  the editing deck's copies of this list's cards lose every tag
 //	T r  a tag renamed across the whole editing deck: old/new
+//	T f  this list's filter kept as a tag, in every list (ctags.go). The
+//	     one T key that writes into no deck, and needs no editing deck
 //
 // All but T o, T O and T X ask which tags first, completing with tab; left empty,
 // every tag moves. "This list's cards" are the ones picked out with v, or
@@ -46,15 +48,20 @@ var tagMoveMenu = []tagMoveCmd{
 	{keymap.TagMoveGlobal, "global tags → editing deck"},
 	{keymap.TagMoveClear, "clear tags in editing deck"},
 	{keymap.TagMoveRename, "rename a tag in editing deck"},
+	{keymap.TagMoveKeepFilter, "keep this list's filter as a tag (no deck)"},
 }
 
 // tagMoveParts is the menu, an entry each, led by T so it reads as what was
-// pressed and what comes next.
-func tagMoveParts() []string {
+// pressed and what comes next. T f is offered only on a list with a filter
+// to keep.
+func tagMoveParts(filtered bool) []string {
 	key := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true)
 	what := lipgloss.NewStyle().Foreground(theme.Text)
 	var parts []string
 	for _, c := range tagMoveMenu {
+		if c.action == keymap.TagMoveKeepFilter && !filtered {
+			continue
+		}
 		if k := keymap.Hint(keymap.TagMove, c.action); k != "" {
 			parts = append(parts, key.Render(k)+" "+what.Render(c.what))
 		}
@@ -66,7 +73,11 @@ func tagMoveParts() []string {
 }
 
 func (m Model) tagMoveBarLines() []string {
-	return packStyled(tagMoveParts(), leaderSep(), maxInt(m.width-2, 1))
+	filtered := false
+	if p := m.ws.current(); p != nil {
+		_, filtered = filterOf(p.cardsView())
+	}
+	return packStyled(tagMoveParts(filtered), leaderSep(), maxInt(m.width-2, 1))
 }
 
 // shownOrPicked is what T moves the tags of: the cards picked with v, or
@@ -86,6 +97,13 @@ func (m Model) handleTagMove(key string) (tea.Model, tea.Cmd) {
 	}
 	l := p.cardsView()
 	if l == nil {
+		return m, nil
+	}
+	// T f keeps the filter in no deck, so it needs no editing deck.
+	if keymap.Lookup(keymap.TagMove, key) == keymap.TagMoveKeepFilter {
+		if !m.askKeepFilter(p, l) {
+			m.notice = "this list has no filter to keep — / or the statistics make one"
+		}
 		return m, nil
 	}
 	target, why := m.editTarget()
