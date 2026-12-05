@@ -159,3 +159,31 @@ func TestTheTaggerGroupSortsByWhatItCountsNowAndHidesTheEmpty(t *testing.T) {
 		t.Errorf("with a kept row, rows %s", got)
 	}
 }
+
+func TestFlatTaggerListsTheSmallestTags(t *testing.T) {
+	withTags(t)
+	cards := []deck.Card{oracle("shatter"), oracle("disenchant"), oracle("sol"), oracle("island")}
+	g, _ := taggerGroup(GroupsBy(cards, cards, Options{TaggerFlat: true}))
+	if got := rowsText(g); got != "removal-artifact=2 ramp=1 removal-enchantment=1 untagged=1" {
+		t.Errorf("flat = %q", got)
+	}
+	for _, r := range g.Rows {
+		if r.Expandable || r.Depth != 0 {
+			t.Errorf("%s is drawn as a tree row", r.Label)
+		}
+	}
+}
+
+func TestFlatTaggerKeepsADeeperTagInTheFilterOnItsTreePath(t *testing.T) {
+	withTags(t)
+	cards := []deck.Card{oracle("shatter"), oracle("sol")}
+	counted := []deck.Card{oracle("sol")}
+	keep := map[string]bool{"removal/removal-artifact": true}
+	g, _ := taggerGroup(GroupsBy(cards, counted, Options{TaggerFlat: true, Keep: keep}))
+	if got := rowsText(g); got != "ramp=1 removal-artifact=0" {
+		t.Fatalf("flat = %q", got)
+	}
+	if g.Rows[1].Path != "removal/removal-artifact" {
+		t.Errorf("the kept row's path is %q, want the filter's", g.Rows[1].Path)
+	}
+}

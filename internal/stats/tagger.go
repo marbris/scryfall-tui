@@ -32,7 +32,10 @@ const pathSep = "/"
 // has is left out — the tree is long, and the narrowing would leave it full
 // of zeros — unless keep has it or a tag under it: a row in the filter has
 // to stay, or the filter couldn't be taken off it.
-func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool) []Row {
+//
+// flat lists the smallest tags instead: the ones Tagger gave the cards
+// themselves, not the families above them, in one level. See flatTaggerRows.
+func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool, flat bool) []Row {
 	tg := tagger.Current()
 	if tg == nil {
 		return nil
@@ -92,6 +95,9 @@ func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool) []Ro
 	}
 
 	var rows []Row
+	if flat {
+		rows = flatTaggerRows(tg, rowSource, base, count, keep)
+	}
 	var walk func(tags []int, parent string, depth int)
 	walk = func(tags []int, parent string, depth int) {
 		for _, t := range present(tags, parent) {
@@ -105,10 +111,57 @@ func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool) []Ro
 			}
 		}
 	}
-	walk(tg.Roots(), "", 0)
+	if !flat {
+		walk(tg.Roots(), "", 0)
+	}
 
 	if untagged > 0 || keep[untaggedLabel] {
 		rows = append(rows, TaggerRow(untaggedLabel))
+	}
+	return rows
+}
+
+// flatTaggerRows is the smallest tags: every tag Tagger gave a card of
+// rowSource itself — not "a tag with nothing under it", or a card tagged
+// with a family's own tag would drop out — the most counted first. A row's
+// path is its tag alone, which for a tag at the top is its path in the tree
+// too. A tag deeper down that's in the filter (keep) keeps its tree path,
+// so its row is the filter's and can be taken off; and, as in the tree, a
+// tag the counted cards have lost goes unless the filter holds it.
+func flatTaggerRows(tg *tagger.Data, rowSource []deck.Card, base, count map[int]int, keep map[string]bool) []Row {
+	keptPath := map[string]string{}
+	for k := range keep {
+		keptPath[k[strings.LastIndex(k, pathSep)+1:]] = k
+	}
+	own := map[int]bool{}
+	for _, e := range rowSource {
+		for _, t := range tg.Cards[e.Card.OracleID] {
+			own[t] = true
+		}
+	}
+	var tags []int
+	for t := range own {
+		_, kept := keptPath[tg.Tags[t].Label]
+		if base[t] > 0 && (count[t] > 0 || kept) {
+			tags = append(tags, t)
+		}
+	}
+	sort.Slice(tags, func(a, b int) bool {
+		if count[tags[a]] != count[tags[b]] {
+			return count[tags[a]] > count[tags[b]]
+		}
+		if base[tags[a]] != base[tags[b]] {
+			return base[tags[a]] > base[tags[b]]
+		}
+		return tg.Tags[tags[a]].Label < tg.Tags[tags[b]].Label
+	})
+	rows := make([]Row, 0, len(tags))
+	for _, t := range tags {
+		path := tg.Tags[t].Label
+		if p, ok := keptPath[path]; ok {
+			path = p
+		}
+		rows = append(rows, taggerRow(path))
 	}
 	return rows
 }

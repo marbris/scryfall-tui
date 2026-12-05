@@ -532,7 +532,8 @@ func keepFilterKeys(p *panel) [][2]string {
 }
 
 // statsHints are the keys while the statistics have them. tab reorders the
-// tags, so it is offered only on one, naming the order it would switch to.
+// tags, or switches Scryfall Tagger between its tree and its smallest tags,
+// so it is offered only on one of those, naming what it would switch to.
 func (m Model) statsHints() [][2]string {
 	keys := [][2]string{hint("category", keymap.Stats, keymap.StatsDown, keymap.StatsUp)}
 	if heading, open := m.onHeading(); heading {
@@ -557,6 +558,13 @@ func (m Model) statsHints() [][2]string {
 			order = "tags by count"
 		}
 		keys = append(keys, hint(order, keymap.Stats, keymap.StatsTagOrder))
+	}
+	if m.onTagger() {
+		view := "smallest tags"
+		if m.stats.taggerFlat {
+			view = "tags as a tree"
+		}
+		keys = append(keys, hint(view, keymap.Stats, keymap.StatsTagOrder))
 	}
 	if branch, open := m.onBranch(); branch {
 		kind := "tags"

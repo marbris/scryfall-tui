@@ -637,6 +637,9 @@ type Options struct {
 	// Keep is the Scryfall Tagger paths in the filter, shown even when they
 	// count nothing, so the filter can still be taken off them.
 	Keep map[string]bool
+	// TaggerFlat is tab on a Scryfall Tagger row: the tags the cards were
+	// given themselves, flat, rather than the tree from the top.
+	TaggerFlat bool
 }
 
 // ordered are the groups whose rows have an order of their own — the curve
@@ -674,7 +677,7 @@ func GroupsBy(rowSource, counted []deck.Card, o Options) []Group {
 		"Mana Value (excl. lands)": cmcRows(),
 		"Rarity":                   rarityRows(rowSource),
 		"Price (USD)":              priceRows(),
-		TaggerGroup:                taggerRows(rowSource, counted, openTags, o.Keep),
+		TaggerGroup:                taggerRows(rowSource, counted, openTags, o.Keep, o.TaggerFlat),
 	}
 
 	out := make([]Group, 0, len(GroupOrder))

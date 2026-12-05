@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -57,6 +58,9 @@ type statsState struct {
 	// tagsByName is tab on a tag: the tags alphabetical rather than
 	// commonest first.
 	tagsByName bool
+	// taggerFlat is tab on a Scryfall Tagger row: the smallest tags, flat,
+	// rather than the tree.
+	taggerFlat bool
 	// openTags is the Scryfall Tagger rows opened with enter, by path.
 	openTags map[string]bool
 	// openGen counts enter on a Tagger row, which changes the rows in place.
@@ -79,6 +83,7 @@ type statsKey struct {
 	tagger     *tagger.Data
 	catalog    *catalog.Data // where each subtype counts
 	tagsByName bool
+	taggerFlat bool
 	open       int // openGen
 	openLen    int
 }
@@ -127,7 +132,7 @@ func (m Model) statGroups() []stats.Group {
 	l := m.statList()
 	key := statsKey{
 		list: l, tagGen: globalTags.gen, tagger: tagger.Current(), catalog: catalog.Current(),
-		tagsByName: m.stats.tagsByName, open: m.stats.openGen, openLen: len(m.stats.openTags),
+		tagsByName: m.stats.tagsByName, taggerFlat: m.stats.taggerFlat, open: m.stats.openGen, openLen: len(m.stats.openTags),
 	}
 	if l != nil {
 		key.gen = l.gen
@@ -139,7 +144,8 @@ func (m Model) statGroups() []stats.Group {
 	counted, source := m.statCards()
 	otags, computed := shownCtags()
 	groups := stats.GroupsBy(source, counted, stats.Options{TagsByName: m.stats.tagsByName,
-		Open: m.stats.openTags, Otags: withFilterOtags(otags, l), Computed: computed, Keep: taggerKept(l)})
+		Open: m.stats.openTags, Otags: withFilterOtags(otags, l), Computed: computed, Keep: taggerKept(l),
+		TaggerFlat: m.stats.taggerFlat})
 	if memo != nil && l != nil {
 		memo.key, memo.groups, memo.ok = key, groups, true
 	}
@@ -313,6 +319,33 @@ func (m *Model) toggleGroup() bool {
 func (m Model) onTags() bool {
 	r, ok := m.statUnder()
 	return ok && r.Group == "Tags"
+}
+
+// onTagger reports whether the highlight is on a Scryfall Tagger row, where
+// tab switches between the tree and the smallest tags.
+func (m Model) onTagger() bool {
+	r, ok := m.statUnder()
+	return ok && r.Group == stats.TaggerGroup
+}
+
+// toggleTaggerFlat is tab on a Scryfall Tagger row. The highlight stays on
+// its tag when the other view has it, and goes to the group's first row
+// when it doesn't, rather than back to the top of the column.
+func (m *Model) toggleTaggerFlat() {
+	r, _ := m.statUnder()
+	m.stats.taggerFlat = !m.stats.taggerFlat
+	for _, g := range m.statGroups() {
+		if g.Title != stats.TaggerGroup || len(g.Rows) == 0 {
+			continue
+		}
+		m.pointAt(g.Rows[0])
+		for _, row := range g.Rows {
+			if row.Label == r.Label {
+				m.pointAt(row)
+				break
+			}
+		}
+	}
 }
 
 func (m *Model) pointAt(r stats.Row) {
@@ -559,7 +592,13 @@ func (m *Model) statsKey(key string) bool {
 			return false
 		}
 	case keymap.StatsTagOrder:
-		// Only on a tag: elsewhere tab would reorder rows you can't see.
+		// On a Scryfall Tagger row, the tree or the smallest tags.
+		if m.onTagger() {
+			m.toggleTaggerFlat()
+			return true
+		}
+		// Otherwise only on a tag: elsewhere tab would reorder rows you
+		// can't see.
 		if !m.onTags() {
 			return false
 		}
@@ -776,9 +815,10 @@ func (m *statsMemo) highlight(row int, under []string) []string {
 		return out
 	}
 	b := m.bars[row]
-	b.under = true
 	at := m.barLine[row]
-	out[at] = b.render()
+	lines := b.renderUnder()
+	out[at] = lines[0]
+	under = append(lines[1:], under...)
 	if len(under) == 0 {
 		return out
 	}
@@ -934,6 +974,108 @@ func (b statBar) render() string {
 	return lipgloss.NewStyle().Foreground(theme.Marked).Bold(true).Render(b.mark) + " " +
 		lipgloss.NewStyle().Foreground(theme.Text).Render(label) + " " + bar + " " +
 		lipgloss.NewStyle().Foreground(theme.TextDim).Render(value)
+}
+
+// renderUnder is the row highlighted: its whole name, where render cuts it
+// to the label column — two Tagger tags that differ only at the end read
+// the same cut. The name wraps in the column onto as many lines as it
+// needs, indented with the row; the bar and count stay on the first line.
+// A heading too wide wraps rather than being shortened.
+func (b statBar) renderUnder() []string {
+	b.under = true
+	if b.heading {
+		text := b.row.Label
+		if b.value != "" {
+			text += " · " + b.value
+		}
+		style := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true).Reverse(true)
+		if textWidth("▸ "+text) <= b.labelWidth || b.labelWidth < 6 {
+			return []string{b.render()}
+		}
+		fold := "▸ "
+		if b.open {
+			fold = "▾ "
+		}
+		var out []string
+		for i, part := range breakLabel(text, b.labelWidth-2) {
+			lead := "  "
+			if i == 0 {
+				lead = fold
+			}
+			out = append(out, style.Render(pad(lead+part, b.labelWidth)))
+		}
+		return out
+	}
+	if textWidth(b.label) <= b.labelWidth {
+		return []string{b.render()}
+	}
+	// The indent and ▸ of a tree row lead every line; the name wraps after.
+	lead := strings.TrimSuffix(b.label, b.row.Label)
+	room := b.labelWidth - textWidth(lead)
+	name := b.row.Label
+	if room < 4 || lead == b.label {
+		lead, room, name = "", b.labelWidth, b.label
+	}
+	parts := breakLabel(name, room)
+	first := b
+	first.label = lead + parts[0]
+	out := []string{first.render()}
+	indent := strings.Repeat(" ", textWidth(lead))
+	rest := " " + strings.Repeat(" ", b.barWidth) + " " + strings.Repeat(" ", b.countWidth)
+	for _, part := range parts[1:] {
+		out = append(out, onColour(b.row.Color).Bold(true).
+			Render("  "+pad(indent+part, b.labelWidth)+rest))
+	}
+	return out
+}
+
+// breakLabel is a name in lines of at most width: broken after a hyphen
+// or at a space where it can — Tagger's tags are hyphenated slugs — and
+// cut only where one piece is wider than the column itself.
+func breakLabel(s string, width int) []string {
+	if width < 1 {
+		return []string{s}
+	}
+	var pieces []string
+	start := 0
+	for i, r := range s {
+		if r == '-' || r == ' ' {
+			pieces = append(pieces, s[start:i+1])
+			start = i + 1
+		}
+	}
+	if start < len(s) {
+		pieces = append(pieces, s[start:])
+	}
+	var out []string
+	line := ""
+	flush := func() {
+		if line != "" {
+			out = append(out, strings.TrimRight(line, " "))
+			line = ""
+		}
+	}
+	for _, piece := range pieces {
+		for textWidth(strings.TrimRight(piece, " ")) > width {
+			flush()
+			cut := truncate(piece, width)
+			if cut == "" {
+				_, size := utf8.DecodeRuneInString(piece)
+				cut = piece[:size]
+			}
+			out = append(out, cut)
+			piece = piece[len(cut):]
+		}
+		if line != "" && textWidth(strings.TrimRight(line+piece, " ")) > width {
+			flush()
+		}
+		line += piece
+	}
+	flush()
+	if len(out) == 0 {
+		return []string{""}
+	}
+	return out
 }
 
 // statOffset is how far the panel is scrolled for the highlighted category,

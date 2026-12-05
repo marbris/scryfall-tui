@@ -951,3 +951,52 @@ func TestTheGroupsSitRowOnRowAndKeysWaitForQuestionMark(t *testing.T) {
 		t.Error("? doesn't show the statistics' keys")
 	}
 }
+
+func TestTheHighlightedStatShowsItsWholeName(t *testing.T) {
+	cards := deckSample()
+	for i := range cards {
+		cards[i].Tags = nil
+	}
+	cards[0].Tags = []string{"death-trigger-self"}
+	cards[1].Tags = []string{"death-trigger-other"}
+	m := withCards(sized(120, 30), "d", cards, sortArrival)
+	m = pointStat(t, drive(m, "s"), "Tags", "death-trigger-self")
+	lines := m.renderStats(24)
+	body := stripANSI(strings.Join(lines, "\n"))
+	// 24 wide leaves a label column of 12: the other row is cut, the
+	// highlighted one wraps after its hyphens.
+	if !strings.Contains(body, "death-trigge ") {
+		t.Errorf("the other row isn't cut to its column:\n%s", body)
+	}
+	for _, part := range []string{"death-", "trigger-self"} {
+		if !strings.Contains(body, part) {
+			t.Errorf("the highlighted name lacks %q:\n%s", part, body)
+		}
+	}
+	for _, line := range lines {
+		if w := lipgloss.Width(line); w > 24 {
+			t.Errorf("a line is %d wide in 24: %q", w, stripANSI(line))
+		}
+	}
+	m = drive(m, "ctrl+j")
+	if body := stripANSI(strings.Join(m.renderStats(24), "\n")); strings.Contains(body, "trigger-self") {
+		t.Errorf("the name stayed whole once the highlight left it:\n%s", body)
+	}
+}
+
+func TestBreakLabelBreaksAfterHyphensAndCutsOnlyWhatsTooLong(t *testing.T) {
+	for _, c := range []struct {
+		in    string
+		width int
+		want  string
+	}{
+		{"death-trigger-self", 12, "death-|trigger-self"},
+		{"death-trigger-self", 7, "death-|trigger|-self"},
+		{"mana value", 6, "mana|value"},
+		{"short", 10, "short"},
+	} {
+		if got := strings.Join(breakLabel(c.in, c.width), "|"); got != c.want {
+			t.Errorf("breakLabel(%q, %d) = %q, want %q", c.in, c.width, got, c.want)
+		}
+	}
+}

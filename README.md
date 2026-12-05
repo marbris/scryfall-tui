@@ -231,6 +231,7 @@ its rows are in the filter), and Tutor remembers which are open. Build a filter 
 | | on a row already in the filter, `ctrl+a` `ctrl+o` `ctrl+n` switch it to that join; the same key twice takes it out |
 | `ctrl+p` | show the odds of drawing each row in your opening hand |
 | `ctrl+t` | on a Scryfall Tagger tag: show it among your tags (again: take it out) · on a filter kept as a tag: take it out |
+| `tab` | on your tags: sort them by name or by count · on Scryfall Tagger: the smallest tags, flat, or the tree |
 
 The list keeps its own keys while the panel is open, and `J` `K` still scroll the card beside it: `j` `k` move through the cards, `a` `x` add
 and remove, `esc` clears the filters a step at a time, `h` `l` move between lists and `e` `E`
@@ -350,7 +351,10 @@ The tags show up in three places:
 - The statistics have a Scryfall Tagger group. Tags are nested (`removal` holds `removal-creature`,
   `removal-artifact`, `sweeper` and so on), and `enter` opens a tag to show the ones under it.
   What a tag means shows under the highlighted one, where Tagger describes it (about a third of the
-  tags have a description).
+  tags have a description). `tab` on a Tagger tag lists the smallest tags instead: the ones Tagger
+  gave the cards themselves, not the families above them, commonest first. `tab` again brings the
+  tree back.
+- A name too long for its column is cut, but the highlighted row shows the whole of it.
 - In a search, `tab` after `otag:` completes the tag name.
 
 There are two ways to turn Tagger tags into tags of your own on a local list.

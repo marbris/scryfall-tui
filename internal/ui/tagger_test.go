@@ -240,3 +240,42 @@ func TestAltNOnATaggerRowCanBeTakenBackThoughItCountsNothing(t *testing.T) {
 		t.Errorf("ctrl+n again left the filter %v and %d cards", l.statFilter, l.count())
 	}
 }
+
+func TestTabOnATaggerRowShowsTheSmallestTags(t *testing.T) {
+	withTagger(t)
+	m := withCards(sized(140, 50), "f", taggedCards(), sortArrival)
+	m = pointStat(t, drive(m, "s"), stats.TaggerGroup, "removal")
+	offers := func(what string) bool { return strings.Contains(fmt.Sprint(m.statsHints()), what) }
+	if !offers("smallest tags") {
+		t.Error("tab isn't offered on a Tagger row")
+	}
+	m = drive(m, "tab")
+	body := stripANSI(strings.Join(m.renderStats(60), "\n"))
+	if !strings.Contains(body, "    removal-artifact") || strings.Contains(body, "▸ removal") {
+		t.Errorf("tab didn't list the smallest tags:\n%s", body)
+	}
+	if r, _ := m.statUnder(); r.Group != stats.TaggerGroup || r.Label != "removal-artifact" {
+		t.Errorf("the highlight went to %s %s, want the group's first row", r.Group, r.Label)
+	}
+	if !offers("tags as a tree") || offers("smallest tags") {
+		t.Errorf("the hint didn't follow the view: %v", m.statsHints())
+	}
+	m.hintsExpanded = true
+	if view := stripANSI(m.View()); !strings.Contains(view, "tags as a tree") {
+		t.Errorf("the statistics column doesn't show tab's hint:\n%s", view)
+	}
+	m.hintsExpanded = false
+	m = drive(m, "tab")
+	if body := stripANSI(strings.Join(m.renderStats(60), "\n")); !strings.Contains(body, "▸ removal") {
+		t.Errorf("a second tab didn't bring the tree back:\n%s", body)
+	}
+	m = pointStat(t, m, stats.TypeGroup, "Instant")
+	if offers("smallest tags") || offers("tags as a tree") {
+		t.Error("tab is offered for Tagger off its rows")
+	}
+	before := m.stats.taggerFlat
+	m = drive(m, "tab")
+	if m.stats.taggerFlat != before {
+		t.Error("tab off a Tagger row switched Tagger's view")
+	}
+}
