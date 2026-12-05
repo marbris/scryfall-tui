@@ -52,6 +52,10 @@ type rowState struct {
 	// then is the list's second order. The first decides the column; this
 	// one decides the colour of the name.
 	then cardSort
+	// glyph is a mark of the row's own, in glyphCol, for a list whose rows
+	// have a state the card doesn't: a goldfish game's tapped cards.
+	glyph    string
+	glyphCol lipgloss.Color
 }
 
 // renderRow draws one card to exactly width columns.
@@ -458,6 +462,8 @@ func marker(c deck.Card, st rowState) (string, lipgloss.Color) {
 	switch {
 	case st.selected:
 		return "▸", theme.Marked
+	case st.glyph != "":
+		return st.glyph, st.glyphCol
 	case c.Commander:
 		// Nerd Font's star where there is one, as big as the shapes below.
 		return commanderStar(), theme.Accent

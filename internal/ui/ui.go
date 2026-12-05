@@ -27,7 +27,9 @@ type Model struct {
 	leader   bool
 	goPrefix bool
 	// tagPrefix is T waiting for its second key.
-	tagPrefix     bool
+	tagPrefix bool
+	// fishMove is m in a goldfish game, waiting for the zone.
+	fishMove      bool
 	hintsExpanded bool
 
 	// register is what y picked up, waiting for p. Whole deck cards, so a
@@ -297,6 +299,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleDeckRefreshed(msg)
 	case deckOpenedMsg:
 		return m.handleDeckOpened(msg)
+	case fishLoadedMsg:
+		return m.handleFishLoaded(msg)
 
 	case userDecksFetchedMsg:
 		return m.handleUserDecksFetched(msg)
@@ -429,6 +433,9 @@ func (m *Model) adoptRules() {
 	for _, p := range m.ws.panels {
 		if l := p.cardsView(); l != nil && !l.rules.Loaded() {
 			l.rules = m.rules
+		}
+		if v, ok := p.top().(*fishView); ok && !v.rules.Loaded() {
+			v.rules = m.rules
 		}
 	}
 }

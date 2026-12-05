@@ -50,6 +50,8 @@ const (
 	TagMove  Scope = "tagmove"  // after T: moving tags between lists
 	Search   Scope = "search"   // a search bar, which is a text field first
 	Pick     Scope = "pick"     // after F: picking a tag off the card to filter by
+	Goldfish Scope = "goldfish" // a goldfish game (space g)
+	FishMove Scope = "fishmove" // after m in a goldfish game: the zone to move to
 )
 
 const (
@@ -161,6 +163,7 @@ const (
 	LeaderUndoClose Action = "undo-close"
 	LeaderOnly      Action = "only"
 	LeaderLendTags  Action = "lend-tags"
+	LeaderGoldfish  Action = "goldfish"
 
 	GotoTop      Action = "top"
 	GotoEditing  Action = "editing"
@@ -180,6 +183,25 @@ const (
 	// TagMoveKeepFilter is T f: the list's filter kept as a computed tag,
 	// written into no deck.
 	TagMoveKeepFilter Action = "keep-filter"
+
+	GoldfishPlay     Action = "play"
+	GoldfishDraw     Action = "draw"
+	GoldfishNextTurn Action = "next-turn"
+	GoldfishMulligan Action = "mulligan"
+	GoldfishMove     Action = "move"
+	GoldfishLook     Action = "look"
+	GoldfishTap      Action = "tap"
+	GoldfishUntapAll Action = "untap-all"
+	GoldfishUndo     Action = "undo"
+	GoldfishRestart  Action = "restart"
+
+	FishMoveHand        Action = "hand"
+	FishMoveBattlefield Action = "battlefield"
+	FishMoveGraveyard   Action = "graveyard"
+	FishMoveExile       Action = "exile"
+	FishMoveCommand     Action = "command"
+	FishMoveTop         Action = "library.top"
+	FishMoveBottom      Action = "library.bottom"
 
 	SearchNextTarget  Action = "target.next"
 	SearchPrevTarget  Action = "target.prev"
@@ -324,6 +346,7 @@ var defaults = []binding{
 	{Leader, LeaderUndoClose, k("u")},
 	{Leader, LeaderOnly, k("o")},
 	{Leader, LeaderLendTags, k("t")},
+	{Leader, LeaderGoldfish, k("g")},
 
 	{Goto, GotoTop, k("g")},
 	{Goto, GotoEditing, k("d")},
@@ -345,6 +368,28 @@ var defaults = []binding{
 	{TagMove, TagMoveClear, k("X")},
 	{TagMove, TagMoveRename, k("r")},
 	{TagMove, TagMoveKeepFilter, k("f")},
+
+	// A goldfish game: a deck shuffled, seven drawn, and the first turns
+	// played out by hand. Its own scope, so t taps here where it tags in a
+	// card list, and m is a prefix: the zone to move the card to.
+	{Goldfish, GoldfishPlay, k("enter")},
+	{Goldfish, GoldfishDraw, k("d")},
+	{Goldfish, GoldfishNextTurn, k("n")},
+	{Goldfish, GoldfishMulligan, k("M")},
+	{Goldfish, GoldfishMove, k("m")},
+	{Goldfish, GoldfishLook, k("r")},
+	{Goldfish, GoldfishTap, k("t")},
+	{Goldfish, GoldfishUntapAll, k("U")},
+	{Goldfish, GoldfishUndo, k("u")},
+	{Goldfish, GoldfishRestart, k("R")},
+
+	{FishMove, FishMoveHand, k("h")},
+	{FishMove, FishMoveBattlefield, k("b")},
+	{FishMove, FishMoveGraveyard, k("g")},
+	{FishMove, FishMoveExile, k("e")},
+	{FishMove, FishMoveCommand, k("c")},
+	{FishMove, FishMoveTop, k("t")},
+	{FishMove, FishMoveBottom, k("B")},
 
 	{Search, SearchNextTarget, k("tab")},
 	{Search, SearchPrevTarget, k("shift+tab")},

@@ -549,6 +549,15 @@ ttr cache                       # what's downloaded and how much room it takes
 ttr cache clear [kind]          # delete it, all of it or one kind
 ```
 
+## Goldfishing
+
+`space g` deals a game of the list in front of you (or of the editing list): shuffled, seven
+cards in hand, the commander in the command zone. It opens as a panel of its own, with the zones
+under headings: hand, battlefield, command zone, the top of the library as far as you've looked,
+graveyard and exile. The highlighted card is in the info panel as usual. It is solitaire, not a
+rules engine: you move the cards, Tutor keeps track of where they are. The game is still there
+the next time you start Tutor.
+
 ## Keys
 
 `?` shows the keys for wherever you are, along the bottom of each panel.
@@ -614,6 +623,20 @@ ttr cache clear [kind]          # delete it, all of it or one kind
 Lists are grouped into folders by their path: renaming a list to `aggro/mono-red` moves it into
 `aggro`.
 
+**In a goldfish game**
+
+| Key | Does |
+| --- | --- |
+| `enter` | play the card: to the battlefield, or an instant or sorcery to the graveyard |
+| `t` `U` | tap or untap the card / untap everything |
+| `m` | move the card: then `h` hand, `b` battlefield, `g` graveyard, `e` exile, `c` command zone, `t` top or `B` bottom of the library |
+| `d` | draw a card |
+| `n` | next turn: untap everything and draw |
+| `r` | look at the next card of the library (scry: `r` `r`, then `m` `t` or `m` `B` each) |
+| `M` | mulligan: a new seven (then put cards on the bottom with `m` `B`) |
+| `u` | undo |
+| `R` | start over |
+
 **The editing list and panels**
 
 | Key | Does |
@@ -621,6 +644,7 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `e` `E` | choose the editing list |
 | `gd` | jump to the editing list |
 | `space f` `space d` `space r` | new search / lists / rules panel |
+| `space g` | a goldfish game of this list |
 | `space n` | copy this panel |
 | `space x` `space o` | close this panel / close the others |
 | `space c` | the settings |

@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/deck"
+	"ttr/internal/goldfish"
 	"ttr/internal/scryfall"
 	"ttr/internal/state"
 	"ttr/internal/stats"
@@ -49,6 +50,9 @@ type panelSession struct {
 	// Card is the card under the cursor, by name: the cards may come back
 	// in another order, or with one gone.
 	Card string `json:"card,omitempty"`
+	// Game is a goldfish game, every card where it was. Query is the
+	// deck's name.
+	Game *goldfish.Saved `json:"game,omitempty"`
 }
 
 // statsSession is the statistics column: whether it was up, for which list
@@ -150,6 +154,11 @@ func (m Model) saveSession() {
 			ps.Kind = "decks"
 		case *settingsView:
 			ps.Kind = "settings"
+		case *fishView:
+			ps.Kind = "goldfish"
+			ps.Query = v.name
+			saved := v.game.Save()
+			ps.Game = &saved
 		case nil:
 			// A search still in flight has no view yet but does have a
 			// query, and that is the part worth keeping. A panel with
@@ -239,6 +248,17 @@ func (m *Model) restore() tea.Cmd {
 
 		case "settings":
 			m.openSettings()
+
+		case "goldfish":
+			if ps.Game == nil {
+				continue
+			}
+			p := m.ws.open(KindGoldfish)
+			p.searchOpen = false
+			p.search.Blur()
+			p.loading = true
+			p.title = "goldfish: " + ps.Query
+			cmds = append(cmds, loadFish(p.id, ps.Query, *ps.Game))
 
 		case "rules":
 			p := m.ws.open(KindRules)

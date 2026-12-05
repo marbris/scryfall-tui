@@ -31,6 +31,8 @@ const (
 	KindCards
 	// KindSettings is the settings panel, space c. Not a search target.
 	KindSettings
+	// KindGoldfish is a goldfish game, space g. Not a search target either.
+	KindGoldfish
 )
 
 // kinds is the cycle tab walks, leaving out a card list, which is something
@@ -49,6 +51,8 @@ func (k Kind) String() string {
 		return "cards"
 	case KindSettings:
 		return "settings"
+	case KindGoldfish:
+		return "goldfish"
 	}
 	return "new"
 }

@@ -48,6 +48,7 @@ var leaderMenu = []leaderCmd{
 	{keymap.LeaderUndoClose, "undo close", func(m *Model) { m.ws.restoreClosed() }},
 	{keymap.LeaderOnly, "only", func(m *Model) { m.ws.only() }},
 	{keymap.LeaderLendTags, "lend tags on/off", func(m *Model) { m.toggleLending() }},
+	{keymap.LeaderGoldfish, "goldfish", func(m *Model) { m.goldfish() }},
 }
 
 // handleLeader runs the command a key names. A key that names nothing
@@ -95,6 +96,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.tagPrefix {
 		m.tagPrefix = false
 		return m.handleTagMove(key)
+	}
+	if m.fishMove {
+		m.fishMove = false
+		m.handleFishMove(key)
+		return m, nil
 	}
 
 	// The unsaved-changes question takes every key until it's answered.
@@ -229,7 +235,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// On a deck, i fetches a card into it: the panel's own bar would
 		// follow a Moxfield user, which is the decks panel's business and
 		// not something you reach for from inside a deck.
-		if p.kind == KindSettings {
+		if p.kind == KindSettings || p.kind == KindGoldfish {
 			return m, nil // nothing to search here
 		}
 		if l := p.cardsView(); l != nil && l.deck != nil {

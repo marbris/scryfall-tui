@@ -146,9 +146,12 @@ func (m Model) hintGroups() []hintGroup {
 		return []hintGroup{{"", keepFilterKeys(p)}}
 	}
 
-	// F's picker has every key while it's up.
+	// F's picker has every key while it's up, and so does m in a game.
 	if m.picking() != nil {
 		return dropUnbound([]hintGroup{{"pick a tag", pickHints()}})
+	}
+	if m.fishMove {
+		return dropUnbound([]hintGroup{{"move to", m.fishMoveHints()}})
 	}
 
 	groups := m.panelHintGroups(p)
@@ -296,7 +299,7 @@ func withoutTaken(groups []hintGroup) []hintGroup {
 
 // iHint is what i does in this panel, or false where it does nothing.
 func (m Model) iHint(p *panel) (string, bool) {
-	if p.kind == KindSettings {
+	if p.kind == KindSettings || p.kind == KindGoldfish {
 		return "", false
 	}
 	if l := p.cardsView(); l != nil && l.deck != nil {

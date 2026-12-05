@@ -96,7 +96,7 @@ func (m Model) viewPanel(p *panel, index, width, height, headHeight int) string 
 	var hints []string
 	// A prompt or search bar with the cursor has every key, and offers its
 	// own along the top: the panels' keys would be keys that type.
-	if m.hintsExpanded && !picking && !m.barFocused() {
+	if m.hintsExpanded && !picking && !m.barFocused() && !m.fishMove {
 		var blocks [][]hintGroup
 		if focused {
 			blocks = append(blocks, m.panelHintGroups(p))
@@ -551,6 +551,8 @@ func (m Model) topLines() []string {
 		lines = strings.Split(m.viewLeaderBar(), "\n")
 	case m.tagPrefix:
 		lines = indent(m.tagMoveBarLines())
+	case m.fishMove:
+		lines = indent(m.fishMoveBarLines())
 	default:
 		notice := m.viewNotice()
 		lines = indent(m.keyLines(notice == ""))
