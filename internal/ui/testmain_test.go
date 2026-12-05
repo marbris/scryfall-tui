@@ -25,7 +25,17 @@ func TestMain(m *testing.M) {
 	os.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
 	os.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	os.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
-	os.Setenv("TTR_DECKS_DIR", filepath.Join(root, "decks"))
+	// No shared decks directory: one test's decks, git history or
+	// half-finished commit would be the next test's starting state, and
+	// which test runs next changes with -shuffle. The default points under
+	// a plain file, so nothing can be written there; a test that writes
+	// decks gets its own directory from ownDecks.
+	blocker := filepath.Join(root, "no-shared-decks")
+	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
+		panic(err)
+	}
+	blockedDecks = filepath.Join(blocker, "decks")
+	os.Setenv("TTR_DECKS_DIR", blockedDecks)
 	// Nothing goes to the real terminal: a theme switch would set its
 	// background. Tests that want the bytes catch them themselves.
 	writeTerminal = func([]byte) {}

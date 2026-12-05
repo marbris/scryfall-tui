@@ -26,9 +26,12 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// serve stands in for Scryfall's catalogs, counting requests.
+// serve stands in for Scryfall's catalogs, counting requests, in a cache
+// directory of the test's own, so one test's kept catalogs (or the week-old
+// ones it left) aren't the next's.
 func serve(t *testing.T) *int {
 	t.Helper()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	lists := map[string][]string{
 		"creature-types":    {"Elf", "Golem"},
 		"artifact-types":    {"Equipment"},

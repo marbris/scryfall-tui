@@ -10,9 +10,24 @@ import (
 	"ttr/internal/deck"
 )
 
-// seedDeck writes a deck into the isolated decks directory.
+// blockedDecks is the decks directory every test starts with. TestMain points
+// it somewhere nothing can be written.
+var blockedDecks string
+
+// ownDecks gives the test a decks directory of its own, empty, removed when
+// the test ends. Calling it again in the same test keeps the same one.
+func ownDecks(t *testing.T) string {
+	t.Helper()
+	if os.Getenv("TTR_DECKS_DIR") == blockedDecks {
+		t.Setenv("TTR_DECKS_DIR", t.TempDir())
+	}
+	return deck.Dir()
+}
+
+// seedDeck writes a deck into the test's own decks directory.
 func seedDeck(t *testing.T, slug, body string) {
 	t.Helper()
+	ownDecks(t)
 	d, err := deck.ParseFile(strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -22,13 +37,11 @@ func seedDeck(t *testing.T, slug, body string) {
 	}
 }
 
-// resetDecks empties the shared decks directory (keeping any .git). The ui
-// tests share one directory via TestMain, and the panel now reads folders
-// straight from disk — so a test that leaves a folder behind must sweep it up,
-// or a later test would see it in the tree.
+// resetDecks empties the test's decks directory (keeping any .git), for a
+// test that wants to start over partway through.
 func resetDecks(t *testing.T) {
 	t.Helper()
-	dir := deck.Dir()
+	dir := ownDecks(t)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -371,7 +384,6 @@ func TestMovingADeckKeepsItsName(t *testing.T) {
 	// The folder is the file's location, not part of the name, so a move only
 	// relocates the file — the deck keeps calling itself what it did.
 	seedDeck(t, "mvsrc/thedeck", "name: The Deck\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	var m Model
 	cmd := m.putDeck(deckMove{slug: "mvsrc/thedeck", name: "The Deck", cut: true}, "mvdst")
@@ -393,7 +405,6 @@ func TestMovingADeckKeepsItsName(t *testing.T) {
 
 func TestMovingADeckToTheRootKeepsItsName(t *testing.T) {
 	seedDeck(t, "rootmv/thedeck", "name: The Deck\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	var m Model
 	cmd := m.putDeck(deckMove{slug: "rootmv/thedeck", name: "The Deck", cut: true}, "")
@@ -412,7 +423,6 @@ func TestMovingADeckToTheRootKeepsItsName(t *testing.T) {
 func TestRenamingAFolderMovesItsDecks(t *testing.T) {
 	// Renaming a folder relocates the decks under it, each keeping its own name.
 	seedDeck(t, "aggro/mono-red", "name: Mono Red\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	e := deckEntry{kind: entryFolder, slug: "aggro", name: "aggro"}
 	if msg := renameFolderCmd(e, "midrange")().(noticeMsg); msg.err != nil {
@@ -442,7 +452,6 @@ func TestRenamingADeckWithoutASlashKeepsItsSlug(t *testing.T) {
 	// A plain rename changes the name alone; the file stays where it is so
 	// its git history stays keyed to that path.
 	seedDeck(t, "folder/thedeck", "name: The Deck\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	cmd := renameCmd(deckEntry{kind: entryLocal, slug: "folder/thedeck", name: "The Deck"}, "Renamed")
 	if msg := cmd().(noticeMsg); msg.err != nil {
@@ -461,7 +470,6 @@ func TestRenamingADeckWithASlashMovesItIntoThatFolder(t *testing.T) {
 	// dirname/deckname: dirname is a folder, made if it isn't there, beside
 	// the deck; deckname is the file and the name.
 	seedDeck(t, "folder/thedeck", "name: The Deck\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	cmd := renameCmd(deckEntry{kind: entryLocal, slug: "folder/thedeck", name: "The Deck"}, "New Dir/Mono Red")
 	msg := cmd().(noticeMsg)
@@ -485,7 +493,6 @@ func TestRenamingADeckWithASlashMovesItIntoThatFolder(t *testing.T) {
 
 func TestRenamingWithALeadingSlashGoesToTheTop(t *testing.T) {
 	seedDeck(t, "folder/thedeck", "name: The Deck\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 
 	cmd := renameCmd(deckEntry{kind: entryLocal, slug: "folder/thedeck", name: "The Deck"}, "/Other/The Deck")
 	if msg := cmd().(noticeMsg); msg.err != nil {
@@ -641,6 +648,7 @@ func TestBookmarksAreNotDuplicated(t *testing.T) {
 }
 
 func TestNewDeckPromptsForAName(t *testing.T) {
+	ownDecks(t)
 	m := drive(sized(120, 30), "space", "d")
 	m = drive(m, "n")
 	if m.ws.current().asking != askNewDeck {

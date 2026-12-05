@@ -10,6 +10,7 @@ import (
 )
 
 func TestAFileKeptBeforeARefreshIsDue(t *testing.T) {
+	ownDirs(t)
 	resetDue()
 	old := filepath.Join(paths.Cache(), "images", "old.crop.jpg")
 	os.MkdirAll(filepath.Dir(old), 0755)

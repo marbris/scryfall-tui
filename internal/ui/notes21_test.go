@@ -164,7 +164,6 @@ func fakeClipboard(t *testing.T) *string {
 // gm in the decks panel copies the deck under the cursor for Moxfield.
 func TestGMCopiesADeckForMoxfield(t *testing.T) {
 	resetDecks(t)
-	t.Cleanup(func() { resetDecks(t) })
 	seedDeck(t, "ghen", "name: Ghen\nformat: commander\n[commander]\n1 Ghen, Arcanum Weaver\n[mainboard]\n1 Sol Ring [ramp]\n7 Plains\n")
 	got := fakeClipboard(t)
 
@@ -200,7 +199,6 @@ func TestGMOnASearchSaysWhatItNeeds(t *testing.T) {
 // gm in an open deck copies it as it stands, edits and all.
 func TestGMCopiesTheOpenDeck(t *testing.T) {
 	resetDecks(t)
-	t.Cleanup(func() { resetDecks(t) })
 	seedDeck(t, "ghen", "name: Ghen\nformat: commander\n[mainboard]\n1 Sol Ring (c21) 263\n")
 	got := fakeClipboard(t)
 

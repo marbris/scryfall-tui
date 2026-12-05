@@ -23,6 +23,14 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// ownDirs gives the test cache and state directories of its own, so files
+// another test left behind aren't counted, whatever order they run in.
+func ownDirs(t *testing.T) {
+	t.Helper()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+}
+
 func put(t *testing.T, rel string, size int) {
 	t.Helper()
 	p := filepath.Join(paths.Cache(), rel)
@@ -33,6 +41,7 @@ func put(t *testing.T, rel string, size int) {
 }
 
 func TestUsageByKindAndClearingOneKind(t *testing.T) {
+	ownDirs(t)
 	put(t, "images/a.crop.jpg", 1000)
 	put(t, "images/b.crop.jpg", 500)
 	put(t, "tagger/oracle-tags.json", 300)

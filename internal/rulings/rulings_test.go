@@ -29,8 +29,12 @@ const fixture = `{"object":"ruling","oracle_id":"bolt","source":"wotc","publishe
 {"object":"ruling","oracle_id":"bolt","source":"scryfall","published_at":"2020-01-01","comment":"Any target means any target."}
 `
 
+// serve answers for Scryfall, in a cache directory of the test's own: the
+// download one test kept would otherwise be the next test's, and it
+// wouldn't download at all.
 func serve(t *testing.T) *int {
 	t.Helper()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	var gz bytes.Buffer
 	w := gzip.NewWriter(&gz)
 	w.Write([]byte(fixture))

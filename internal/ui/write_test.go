@@ -25,6 +25,12 @@ func TestWritingADeckReachesDiskAndGit(t *testing.T) {
 		t.Skip("git not installed")
 	}
 	seedDeck(t, "elf-ball", "name: Elf Ball\nformat: commander\n[mainboard]\n1 Sol Ring\n")
+	// Committed once already, so w has something to describe the change
+	// against. (Without this the first w says "Add Elf Ball"; the test only
+	// passed when an earlier test had left elf-ball committed.)
+	if _, _, err := deck.SaveVersioned("elf-ball", mustRead(t, "elf-ball")); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { deck.Delete("elf-ball") })
 
 	m, l := openDeckPanel(t, sized(160, 24), "elf-ball", "Elf Ball", []deck.Card{
@@ -104,6 +110,7 @@ func TestSavingASearchMakesADeckOfYours(t *testing.T) {
 	if !deck.GitAvailable() {
 		t.Skip("git not installed")
 	}
+	ownDecks(t)
 	msg := saveAsNew(1, false, "Elf Search", sample())().(deckWrittenMsg)
 	t.Cleanup(func() { deck.Delete(msg.slug) })
 
@@ -126,6 +133,7 @@ func TestSavingTwiceDoesNotOverwriteTheFirst(t *testing.T) {
 	if !deck.GitAvailable() {
 		t.Skip("git not installed")
 	}
+	ownDecks(t)
 	first := saveAsNew(1, false, "Elves", sample())().(deckWrittenMsg)
 	second := saveAsNew(1, false, "Elves", sample())().(deckWrittenMsg)
 	t.Cleanup(func() { deck.Delete(first.slug); deck.Delete(second.slug) })

@@ -386,7 +386,6 @@ func TestAFollowedDeckInAPersonsListIsListedOnce(t *testing.T) {
 
 func TestTheMoxfieldFolderComesFirst(t *testing.T) {
 	seedDeck(t, "aaa/first", "name: First\nformat: commander\n[mainboard]\n1 Sol Ring\n")
-	t.Cleanup(func() { resetDecks(t) })
 	followed(t, "MarBri")
 
 	l := newDeckList()
