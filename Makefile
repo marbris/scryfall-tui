@@ -25,4 +25,13 @@ windows-amd64:
 clean:
 	rm -rf dist/ $(APP)
 
-.PHONY: build all clean linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64
+# check is the round's checks. Tests run in a random order each time, so a
+# test that leans on another's leftovers fails here rather than one day at
+# random; a failure prints its -test.shuffle seed to run that order again.
+check:
+	@test -z "$$(gofmt -l internal/)" || { gofmt -l internal/; echo "gofmt: the files above need formatting"; exit 1; }
+	go vet ./...
+	go test -shuffle=on ./...
+	$(MAKE) build
+
+.PHONY: build all clean check linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64
