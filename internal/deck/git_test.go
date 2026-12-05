@@ -364,6 +364,24 @@ func TestDeleteDeckIsRecoverable(t *testing.T) {
 	}
 }
 
+// A deck only ever autosaved, never committed, has nothing to record; its
+// deletion used to fail on "git add: pathspec did not match".
+func TestDeletingANeverCommittedDeckIsNotAnError(t *testing.T) {
+	gitRepo(t)
+	if _, _, err := SaveVersioned("other", deckOf(t, gitBaseDeck)); err != nil {
+		t.Fatal(err) // so the repository exists and has history
+	}
+	if err := Write("ghen", deckOf(t, gitBaseDeck)); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeleteCommitted("ghen"); err != nil {
+		t.Fatalf("DeleteCommitted: %v", err)
+	}
+	if Exists("ghen") {
+		t.Error("deck still on disk")
+	}
+}
+
 func TestRepoWorksWithNoGitIdentity(t *testing.T) {
 	// A machine where git has never been configured must still version
 	// decks rather than silently failing to commit.

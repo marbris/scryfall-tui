@@ -136,25 +136,34 @@ func HasUncommittedEdits(slug string) bool {
 	if !GitAvailable() || !Exists(slug) {
 		return false
 	}
-	if err := ensureRepo(); err != nil {
+	if !tracked(slug) {
 		return false
 	}
-
-	rel := slug + FileExt
-	if _, err := git("ls-files", "--error-unmatch", "--", rel); err != nil {
-		return false // not tracked yet
-	}
-	_, err := git("diff", "--quiet", "--", rel)
+	_, err := git("diff", "--quiet", "--", slug+FileExt)
 	return err != nil
 }
 
+// tracked reports whether git has a deck's file: committed at least once.
+func tracked(slug string) bool {
+	if !GitAvailable() || ensureRepo() != nil {
+		return false
+	}
+	_, err := git("ls-files", "--error-unmatch", "--", slug+FileExt)
+	return err == nil
+}
+
 // DeleteCommitted removes a deck and records that too, so a deck you
-// delete by mistake is still in the history.
+// delete by mistake is still in the history. A deck that was never
+// committed has no history to record its going in.
 func DeleteCommitted(slug string) error {
+	inHistory := tracked(slug)
 	if err := Delete(slug); err != nil {
 		return err
 	}
-	err := record(slug, "Delete "+slug)
+	var err error
+	if inHistory {
+		err = record(slug, "Delete "+slug)
+	}
 	pruneEmptyDirs(filepath.Dir(Path(slug)))
 	return err
 }
