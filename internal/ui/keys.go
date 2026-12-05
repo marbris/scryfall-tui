@@ -424,6 +424,7 @@ func (m Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if q == "" {
 				return m, cmd
 			}
+			m.notice = followingNotice(q)
 			return m, follow(q)
 		}
 		// The other kinds get their own bar in the phases that build them.

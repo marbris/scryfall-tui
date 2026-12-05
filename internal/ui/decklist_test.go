@@ -836,3 +836,18 @@ func TestTheRowStaysExactlyAsWideWithPipsAndColour(t *testing.T) {
 		}
 	}
 }
+
+func TestFollowingSaysItIsAskingMoxfield(t *testing.T) {
+	// Following a big account pages through Moxfield and rests when it
+	// asks, which takes half a minute for Wizards of the Coast: the wait
+	// has to say what it's waiting for, not look like nothing happened.
+	ownDecks(t)
+	m := drive(sized(120, 30), "space", "d", "i")
+	for _, r := range "WizardsOfTheCoast" {
+		m = drive(m, string(r))
+	}
+	m = drive(m, "enter")
+	if view := stripANSI(m.View()); !strings.Contains(view, "asking Moxfield for WizardsOfTheCoast") {
+		t.Errorf("nothing says the follow is under way:\n%s", view)
+	}
+}

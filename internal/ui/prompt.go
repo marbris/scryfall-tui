@@ -145,6 +145,7 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, newDeckCmd(dir, answer)
 		case askFollow:
+			m.notice = followingNotice(answer)
 			return m, follow(answer)
 		case askRename:
 			if l, ok := p.top().(*deckList); ok {

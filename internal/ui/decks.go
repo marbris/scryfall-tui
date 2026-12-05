@@ -593,6 +593,12 @@ func renameFolderCmd(e deckEntry, name string) tea.Cmd {
 	}
 }
 
+// followingNotice is what shows while a follow asks Moxfield, which for a big
+// account takes half a minute (a page at a time, resting when Moxfield asks).
+func followingNotice(input string) string {
+	return "asking Moxfield for " + strings.TrimSpace(input) + "…"
+}
+
 // follow records whatever was pasted into the decks panel's search bar: a
 // Moxfield deck URL, or the id of a deck Moxfield has, becomes a remote;
 // anything else is taken for a username.
