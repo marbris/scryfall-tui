@@ -9,6 +9,7 @@ import (
 	"ttr/internal/deck"
 	"ttr/internal/rulings"
 	"ttr/internal/tagger"
+	"ttr/internal/tokens"
 )
 
 // r in the settings panel: one kind of data, fetched again.
@@ -90,6 +91,12 @@ func (m *Model) refreshKind(panelID int, kind string) tea.Cmd {
 		return done(func() (tea.Msg, error) {
 			d, err := catalog.Refresh()
 			return catalogMsg{data: d}, err
+		})
+	case "tokens":
+		m.notice = "downloading " + what + " again…"
+		return done(func() (tea.Msg, error) {
+			l, err := tokens.Refresh()
+			return tokensMsg{list: l}, err
 		})
 	case "rules":
 		// The rules sync says for itself whether there was a new release.

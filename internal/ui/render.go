@@ -699,7 +699,8 @@ func (m Model) barFocused() bool {
 		return false
 	}
 	switch p.asking {
-	case askAddCard, askOtag, askTag, askTagMove, askAddTag, askGlobalTags, askRenameTag, askKeepFilter:
+	case askAddCard, askOtag, askTag, askTagMove, askAddTag, askGlobalTags, askRenameTag, askKeepFilter,
+		askFishNote, askFishToken:
 		return true
 	}
 	return p.searchOpen && p.search.Focused()

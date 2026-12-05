@@ -55,9 +55,33 @@ const undoDepth = 500
 
 // Card is one copy of a card in the game. A deck's "4 Forest" is four of
 // these, each tapped or not on its own.
+//
+// What a card has on it (taps, counters, a note, what it's attached to) is
+// the card's in the zone it's in: a card that moves comes to its new zone
+// without any of it, the way a card in the game becomes a new object. A
+// token that leaves the battlefield is gone.
 type Card struct {
 	Card   deck.Card // with Qty 1
 	Tapped bool
+	// Token is a token made during the game, not a card of the deck.
+	Token bool
+	// Counters is how many +1/+1 counters it has; below zero, -1/-1 ones.
+	Counters int
+	// Note is free text written on it: L4, x2, stun.
+	Note string
+	// AttachedTo is the id of the card it is attached to, -1 for none.
+	AttachedTo int
+}
+
+// newCard is a card fresh to the game: nothing on it, attached to nothing.
+func newCard(c deck.Card) Card {
+	c.Qty = 1
+	return Card{Card: c, AttachedTo: -1}
+}
+
+// clear takes off everything a card has on it in its zone.
+func (c *Card) clear() {
+	c.Tapped, c.Counters, c.Note, c.AttachedTo = false, 0, "", -1
 }
 
 // Game is one game in progress.
@@ -76,6 +100,9 @@ type Game struct {
 
 	rng  *rand.Rand
 	undo []snapshot
+	// grouping is set while Together runs, and grouped once the first
+	// change in it has been remembered.
+	grouping, grouped bool
 }
 
 type snapshot struct {
@@ -96,9 +123,7 @@ func New(cards []deck.Card, seed uint64) *Game {
 			n = 1
 		}
 		for range n {
-			one := c
-			one.Qty = 1
-			g.cards = append(g.cards, Card{Card: one})
+			g.cards = append(g.cards, newCard(c))
 		}
 	}
 	g.deal()
@@ -106,10 +131,18 @@ func New(cards []deck.Card, seed uint64) *Game {
 }
 
 // deal puts every card back where a game starts and draws the opening hand.
+// The tokens made in the game are gone.
 func (g *Game) deal() {
 	g.zones = [zoneCount][]int{}
+	var deckCards []Card
+	for _, c := range g.cards {
+		if !c.Token {
+			c.clear()
+			deckCards = append(deckCards, c)
+		}
+	}
+	g.cards = deckCards
 	for id := range g.cards {
-		g.cards[id].Tapped = false
 		if g.cards[id].Card.Commander {
 			g.zones[Command] = append(g.zones[Command], id)
 		} else {
@@ -158,6 +191,12 @@ func (g *Game) ZoneOf(id int) (Zone, int) {
 // before it changes something, so an action that changes nothing leaves
 // nothing to undo.
 func (g *Game) remember() {
+	if g.grouping {
+		if g.grouped {
+			return
+		}
+		g.grouped = true
+	}
 	s := snapshot{cards: append([]Card(nil), g.cards...), turn: g.Turn, mulligans: g.Mulligans, known: g.known}
 	for z := range zoneCount {
 		s.zones[z] = append([]int(nil), g.zones[z]...)
@@ -177,6 +216,13 @@ func (g *Game) Undo() bool {
 	g.undo = g.undo[:len(g.undo)-1]
 	g.cards, g.zones, g.Turn, g.Mulligans, g.known = s.cards, s.zones, s.turn, s.mulligans, s.known
 	return true
+}
+
+// Together runs f as one action: whatever it changes, one Undo takes back.
+func (g *Game) Together(f func()) {
+	g.grouping, g.grouped = true, false
+	defer func() { g.grouping, g.grouped = false, false }()
+	f()
 }
 
 // CanUndo reports whether there is an action to take back.
@@ -242,6 +288,111 @@ func (g *Game) Look() bool {
 	return true
 }
 
+// Counting is whether cards in a zone take counters: on the battlefield,
+// and in exile (a suspended card's time counters).
+func Counting(z Zone) bool { return z == Battlefield || z == Exile }
+
+// Noting is whether cards in a zone take a note: where they take counters,
+// and the command zone (the commander's tax).
+func Noting(z Zone) bool { return Counting(z) || z == Command }
+
+// AddCounters puts delta +1/+1 counters on a card (a negative delta takes them
+// off, and past none they are -1/-1 counters), where its zone takes them.
+func (g *Game) AddCounters(id, delta int) bool {
+	if z, _ := g.ZoneOf(id); delta == 0 || !Counting(z) {
+		return false
+	}
+	g.remember()
+	g.cards[id].Counters += delta
+	return true
+}
+
+// SetNote writes a note on a card, or with "" rubs it out, where its zone
+// takes one.
+func (g *Game) SetNote(id int, note string) bool {
+	if z, _ := g.ZoneOf(id); !Noting(z) || g.cards[id].Note == note {
+		return false
+	}
+	g.remember()
+	g.cards[id].Note = note
+	return true
+}
+
+// Host is the card a card hangs under: the one it's attached to, or itself.
+func (g *Game) Host(id int) int {
+	if h := g.cards[id].AttachedTo; h >= 0 {
+		return h
+	}
+	return id
+}
+
+// Attached is the cards attached to a card, in the order they were.
+func (g *Game) Attached(id int) []int {
+	var out []int
+	for _, other := range g.zones[Battlefield] {
+		if g.cards[other].AttachedTo == id {
+			out = append(out, other)
+		}
+	}
+	return out
+}
+
+// Attach puts cards under another on the battlefield: an aura, equipment.
+// Attaching to a card that is itself attached attaches to what it hangs
+// under, so a card is only ever one deep, and what was attached to a card
+// being attached falls off. It hands back how many it attached.
+func (g *Game) Attach(ids []int, to int) int {
+	if z, _ := g.ZoneOf(to); z != Battlefield {
+		return 0
+	}
+	to = g.Host(to)
+	n := 0
+	for _, id := range ids {
+		if z, _ := g.ZoneOf(id); z != Battlefield || id == to || g.cards[id].AttachedTo == to {
+			continue
+		}
+		g.remember()
+		for _, under := range g.Attached(id) {
+			g.cards[under].AttachedTo = -1
+		}
+		g.cards[id].AttachedTo = to
+		n++
+	}
+	return n
+}
+
+// Detach takes a card off what it's attached to.
+func (g *Game) Detach(id int) bool {
+	if g.cards[id].AttachedTo < 0 {
+		return false
+	}
+	g.remember()
+	g.cards[id].AttachedTo = -1
+	return true
+}
+
+// MakeToken puts a token onto the battlefield, and hands back its id.
+func (g *Game) MakeToken(c deck.Card) int {
+	g.remember()
+	t := newCard(c)
+	t.Token = true
+	g.cards = append(g.cards, t)
+	id := len(g.cards) - 1
+	g.zones[Battlefield] = append(g.zones[Battlefield], id)
+	return id
+}
+
+// TokenCount is how many tokens are on the battlefield.
+func (g *Game) TokenCount() int {
+	n := 0
+	for _, id := range g.zones[Battlefield] {
+		if g.cards[id].Token {
+			n++
+		}
+	}
+	return n
+}
+
 // Tap turns a card on the battlefield sideways, or back. A card anywhere
 // else isn't tapped, and nothing happens.
 func (g *Game) Tap(id int) bool {
@@ -281,9 +432,10 @@ func (g *Game) TappedCount() int {
 }
 
 // Move puts a card in another zone: at the end of it, or for the library on
-// top, or with bottom set at the bottom. A card leaving the battlefield
-// untaps. A card put on top of the library is one you know, so it stays
-// face up; one put on the bottom is out of sight.
+// top, or with bottom set at the bottom. A card that changes zones comes
+// with nothing on it, and what was attached to it falls off; a token that
+// leaves the battlefield is gone. A card put on top of the library is one
+// you know, so it stays face up; one put on the bottom is out of sight.
 func (g *Game) Move(id int, to Zone, bottom bool) bool {
 	from, at := g.ZoneOf(id)
 	if at < 0 || (from == to && to != Library) {
@@ -301,8 +453,16 @@ func (g *Game) Move(id int, to Zone, bottom bool) bool {
 	if from == Library && at < g.known {
 		g.known--
 	}
-	if from == Battlefield {
-		g.cards[id].Tapped = false
+	if from != to {
+		g.cards[id].clear()
+		for _, other := range g.zones[Battlefield] {
+			if g.cards[other].AttachedTo == id {
+				g.cards[other].AttachedTo = -1
+			}
+		}
+	}
+	if g.cards[id].Token && to != Battlefield {
+		return true // it ceases to exist
 	}
 	switch {
 	case to == Library && !bottom:

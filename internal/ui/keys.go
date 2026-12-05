@@ -322,6 +322,8 @@ func (m *Model) escStep(p *panel) (string, func()) {
 		return "put " + v.before + " back", func() { v.cancelPick(m) }
 	case p.cardsView() != nil && p.cardsView().markCount() > 0:
 		return "drop picks", func() { p.top().clear() }
+	case func() bool { v, ok := p.top().(*fishView); return ok && len(v.picks) > 0 }():
+		return "drop picks", func() { p.top().clear() }
 	case func() bool { v, ok := p.top().(filterable); return ok && v.filterText() != "" }():
 		return "clear /filter", func() { p.clearFilter() }
 	case p.cardsView() != nil && len(p.cardsView().statFilter) > 0:

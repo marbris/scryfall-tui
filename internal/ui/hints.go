@@ -144,6 +144,15 @@ func (m Model) hintGroups() []hintGroup {
 			{"enter", "add and tag (empty: just add)"}, {"esc", "leave"}}}}
 	case askKeepFilter:
 		return []hintGroup{{"", keepFilterKeys(p)}}
+	case askFishNote:
+		return []hintGroup{{"", [][2]string{{"enter", "write it (empty: rub it out)"}, {"esc", "leave"}}}}
+	case askFishToken:
+		complete := "complete the name"
+		if strings.TrimSpace(p.askInput.Value()) == "" {
+			complete = "the deck's own tokens"
+		}
+		return []hintGroup{{"", [][2]string{{"tab shift+tab", complete},
+			{"enter", "make it (3 Treasure: three)"}, {"esc", "leave"}}}}
 	}
 
 	// F's picker has every key while it's up, and so does m in a game.

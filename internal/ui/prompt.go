@@ -49,6 +49,12 @@ const (
 	// askKeepFilter is T f on a filtered list: the name to keep its
 	// filter under, as a computed tag (panel.keeping).
 	askKeepFilter
+	// askFishNote is w in a goldfish game: the note to write on the cards
+	// (fishView.noting), rubbed out when left empty.
+	askFishNote
+	// askFishToken is i in a goldfish game: the token to make, by name,
+	// tab completing it (fishtoken.go).
+	askFishToken
 )
 
 // addCardLabel is the i bar's label.
@@ -93,6 +99,14 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.completeTag(p, delta)
 		return m, nil
 	}
+	if p.asking == askFishToken && (key == "tab" || key == "shift+tab") {
+		delta := 1
+		if key == "shift+tab" {
+			delta = -1
+		}
+		m.completeToken(p, delta)
+		return m, nil
+	}
 	if (p.asking == askAddCard || p.asking == askOtag) && (key == "tab" || key == "shift+tab") {
 		delta := 1
 		if key == "shift+tab" {
@@ -114,7 +128,7 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		p.stopAsking()
 		// Empty is no answer, except to which tags T moves: then it's all.
 		// For A it's just an add.
-		if strings.TrimSpace(answer) == "" && kind != askTagMove && kind != askAddTag && kind != askGlobalTags {
+		if strings.TrimSpace(answer) == "" && kind != askTagMove && kind != askAddTag && kind != askGlobalTags && kind != askFishNote {
 			return m, nil
 		}
 
@@ -171,6 +185,16 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 		case askRenameTag:
 			m.renameTag(answer)
+
+		case askFishNote:
+			if v, ok := p.top().(*fishView); ok {
+				v.writeNote(strings.TrimSpace(answer))
+			}
+
+		case askFishToken:
+			if v, ok := p.top().(*fishView); ok {
+				m.makeToken(v, p, answer)
+			}
 
 		case askKeepFilter:
 			m.keepFilter(p.keeping, answer)

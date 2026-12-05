@@ -184,16 +184,22 @@ const (
 	// written into no deck.
 	TagMoveKeepFilter Action = "keep-filter"
 
-	GoldfishPlay     Action = "play"
-	GoldfishDraw     Action = "draw"
-	GoldfishNextTurn Action = "next-turn"
-	GoldfishMulligan Action = "mulligan"
-	GoldfishMove     Action = "move"
-	GoldfishLook     Action = "look"
-	GoldfishTap      Action = "tap"
-	GoldfishUntapAll Action = "untap-all"
-	GoldfishUndo     Action = "undo"
-	GoldfishRestart  Action = "restart"
+	GoldfishPlay      Action = "play"
+	GoldfishDraw      Action = "draw"
+	GoldfishNextTurn  Action = "next-turn"
+	GoldfishMulligan  Action = "mulligan"
+	GoldfishMove      Action = "move"
+	GoldfishLook      Action = "look"
+	GoldfishTap       Action = "tap"
+	GoldfishUntapAll  Action = "untap-all"
+	GoldfishUndo      Action = "undo"
+	GoldfishRestart   Action = "restart"
+	GoldfishCountUp   Action = "counter.add"
+	GoldfishCountDown Action = "counter.remove"
+	GoldfishNote      Action = "note"
+	GoldfishPick      Action = "pick"
+	GoldfishAttach    Action = "attach"
+	GoldfishToken     Action = "token"
 
 	FishMoveHand        Action = "hand"
 	FishMoveBattlefield Action = "battlefield"
@@ -382,6 +388,15 @@ var defaults = []binding{
 	{Goldfish, GoldfishUntapAll, k("U")},
 	{Goldfish, GoldfishUndo, k("u")},
 	{Goldfish, GoldfishRestart, k("R")},
+	// What a card has on it: +1/+1 counters (= is + without shift), a note
+	// written on it, and the cards v picks attached under it with a.
+	{Goldfish, GoldfishCountUp, k("+", "=")},
+	{Goldfish, GoldfishCountDown, k("-")},
+	{Goldfish, GoldfishNote, k("w")},
+	{Goldfish, GoldfishPick, k("v")},
+	{Goldfish, GoldfishAttach, k("a")},
+	// i, the bar everywhere else, makes a token here: a name to type.
+	{Goldfish, GoldfishToken, k("i")},
 
 	{FishMove, FishMoveHand, k("h")},
 	{FishMove, FishMoveBattlefield, k("b")},

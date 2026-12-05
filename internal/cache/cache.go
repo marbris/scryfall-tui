@@ -43,6 +43,8 @@ var Kinds = []Kind{
 		"gv downloads each set's text again"},
 	{"rules", "comprehensive rules", func(r string) bool { return strings.HasPrefix(r, "comprules") },
 		"the rules download again, and gv in the rules has no older release to compare"},
+	{"tokens", "Scryfall's tokens (i in a goldfish game)", func(r string) bool { return r == "tokens.json" },
+		"the tokens are fetched again, five searches"},
 	{"decks", "followed Moxfield decks", func(r string) bool { return r == "userdecks.json" },
 		"the decks of people you follow are fetched again"},
 }

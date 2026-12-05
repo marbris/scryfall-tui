@@ -126,14 +126,17 @@ func commonPrefixFold(names []string) string {
 
 // nameList is the names that fit, for the notice line: how many, and a
 // few around the one showing, in brackets.
-func nameList(names []string, at int) string {
+func nameList(names []string, at int) string { return countedList("cards", names, at) }
+
+// countedList is nameList for things other than cards: "12 tokens: …".
+func countedList(noun string, names []string, at int) string {
 	const shown = 6
 	from := 0
 	if at >= shown {
 		from = at - shown + 1
 	}
 	to := min(from+shown, len(names))
-	head := itoa(len(names)) + " cards: "
+	head := itoa(len(names)) + " " + noun + ": "
 	if from > 0 {
 		head += "… "
 	}

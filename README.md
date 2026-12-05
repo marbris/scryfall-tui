@@ -558,6 +558,15 @@ graveyard and exile. The highlighted card is in the info panel as usual. It is s
 rules engine: you move the cards, Tutor keeps track of where they are. The game is still there
 the next time you start Tutor.
 
+`+` and `-` put +1/+1 counters on a card, and `w` writes a note on it (`L4`, `stun`, a
+commander's tax); they show on a line under the card and go when it changes zones. `v` picks
+cards, and `a` on another card attaches them under it (an aura, equipment); `a` on an attached
+card takes it off. With cards picked, `enter`, `t` and `m` act on all of them at once. `i` makes a
+token: type its name and `tab` completes it from Scryfall's tokens; with nothing typed, `tab`
+offers the tokens your deck's cards make, and `3 Treasure` makes three. The token list is
+downloaded the first time you press `i` (about 1.5 MB, kept for a week). A token that leaves the
+battlefield is gone.
+
 ## Keys
 
 `?` shows the keys for wherever you are, along the bottom of each panel.
@@ -634,6 +643,11 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `n` | next turn: untap everything and draw |
 | `r` | look at the next card of the library (scry: `r` `r`, then `m` `t` or `m` `B` each) |
 | `M` | mulligan: a new seven (then put cards on the bottom with `m` `B`) |
+| `+` `-` | a +1/+1 counter on the card, or one off (past none, -1/-1 counters) |
+| `w` | write a note on the card (empty rubs it out) |
+| `v` | pick the card; `enter`, `t`, `m`, `+`, `-` and `w` then act on the picks |
+| `a` | attach the picks under the card; on an attached card, take it off |
+| `i` | make a token (`tab` completes its name; `3 Treasure` makes three) |
 | `u` | undo |
 | `R` | start over |
 
@@ -675,7 +689,7 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
   there can be downloaded again.
 
 `r` on a download or a kind in the cache fetches it again. Every card, the Tagger tags, rulings, catalogs,
-comprehensive rules and the decks of people you follow download again at once. Pictures, printings
+tokens, comprehensive rules and the decks of people you follow download again at once. Pictures, printings
 and printed texts are fetched again one by one, the next time each is shown. Card data is fetched
 again for the open lists now and for the others when they open.
 

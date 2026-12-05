@@ -29,7 +29,9 @@ type Model struct {
 	// tagPrefix is T waiting for its second key.
 	tagPrefix bool
 	// fishMove is m in a goldfish game, waiting for the zone.
-	fishMove      bool
+	fishMove bool
+	// tokensAsked is the token list sent for and not yet in.
+	tokensAsked   bool
 	hintsExpanded bool
 
 	// register is what y picked up, waiting for p. Whole deck cards, so a
@@ -301,6 +303,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleDeckOpened(msg)
 	case fishLoadedMsg:
 		return m.handleFishLoaded(msg)
+	case tokensMsg:
+		return m.handleTokens(msg)
 
 	case userDecksFetchedMsg:
 		return m.handleUserDecksFetched(msg)

@@ -16,10 +16,12 @@ func fishSample() []deck.Card {
 	}
 	cmdr := mk("Ghen", "Legendary Creature — Human", "{2}{R}{W}", 1)
 	cmdr.Commander = true
+	elves := mk("Llanowar Elves", "Creature — Elf Druid", "{G}", 10)
+	elves.Card.Power, elves.Card.Toughness = "1", "1"
 	return []deck.Card{
 		cmdr,
 		mk("Forest", "Basic Land — Forest", "", 15),
-		mk("Llanowar Elves", "Creature — Elf Druid", "{G}", 10),
+		elves,
 		mk("Lightning Bolt", "Instant", "{R}", 10),
 	}
 }

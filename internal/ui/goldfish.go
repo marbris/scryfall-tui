@@ -23,7 +23,10 @@ import (
 // the command zone, the top of the library as far as you've looked, the
 // graveyard and exile. The card under the cursor is in the card column as
 // anywhere else. The keys are the goldfish scope's: enter plays, t taps, m
-// moves to a zone, d draws, n starts the next turn, u undoes.
+// moves to a zone, d draws, n starts the next turn, u undoes. + and - put
+// +1/+1 counters on a card, w writes a note on it, v picks cards and a
+// attaches them under the card at the cursor, i makes a token (fishtoken.go).
+// What v picks, the other keys act on, the way a list's picks are.
 //
 // The game itself, with no screen, is internal/goldfish.
 
@@ -44,6 +47,13 @@ type fishView struct {
 	offset int
 	// rules is what the card column highlights oracle text with.
 	rules rules.Data
+	// picks is what v has picked out, by id.
+	picks map[int]bool
+	// noting is the cards w is writing a note on, while its prompt is up.
+	noting []int
+	// lastToken is the token i last made, which its prompt starts with,
+	// so i enter makes another.
+	lastToken string
 }
 
 // fishZones is the order the zones are drawn in: what you play from and
@@ -74,22 +84,32 @@ func (m *Model) goldfish() {
 }
 
 // shown is a zone's cards as they are drawn: the battlefield's lands after
-// everything else, and of the library only the cards face up on top.
+// everything else, each card with what is attached to it under it, and of
+// the library only the cards face up on top.
 func (v *fishView) shown(z goldfish.Zone) []int {
-	ids := v.game.Cards(z)
+	g := v.game
+	ids := g.Cards(z)
 	switch z {
 	case goldfish.Library:
-		return ids[:v.game.Known()]
+		return ids[:g.Known()]
 	case goldfish.Battlefield:
 		var rest, lands []int
 		for _, id := range ids {
-			if isLand(v.game.Card(id)) {
+			switch {
+			case g.Card(id).AttachedTo >= 0:
+				// drawn under its host
+			case isLand(g.Card(id)):
 				lands = append(lands, id)
-			} else {
+			default:
 				rest = append(rest, id)
 			}
 		}
-		return append(rest, lands...)
+		var out []int
+		for _, id := range append(rest, lands...) {
+			out = append(out, id)
+			out = append(out, g.Attached(id)...)
+		}
+		return out
 	}
 	return ids
 }
@@ -122,6 +142,35 @@ func (v *fishView) current() (int, bool) {
 		return 0, false
 	}
 	return ids[v.at], true
+}
+
+// selection is what the keys act on: the picks, in the order they're on
+// screen, or else the card under the cursor.
+func (v *fishView) selection() []int {
+	var out []int
+	if len(v.picks) > 0 {
+		for _, id := range v.order() {
+			if v.picks[id] {
+				out = append(out, id)
+			}
+		}
+	}
+	if len(out) == 0 {
+		if id, ok := v.current(); ok {
+			out = []int{id}
+		}
+	}
+	return out
+}
+
+// selectionIn is whether any of the selection is in a zone where ok says.
+func (v *fishView) selectionIn(ok func(goldfish.Zone) bool) bool {
+	for _, id := range v.selection() {
+		if z, _ := v.game.ZoneOf(id); ok(z) {
+			return true
+		}
+	}
+	return false
 }
 
 // currentZone is where the card under the cursor is.
@@ -160,6 +209,11 @@ func (v *fishView) heading(z goldfish.Zone) []string {
 		}
 		if tapped > 0 {
 			parts = append(parts, itoa(tapped)+" tapped")
+		}
+		if n := g.TokenCount(); n == 1 {
+			parts = append(parts, "1 token")
+		} else if n > 1 {
+			parts = append(parts, itoa(n)+" tokens")
 		}
 	case goldfish.Library:
 		if k := g.Known(); k > 0 {
@@ -205,14 +259,27 @@ func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
 		}
 		for _, id := range ids {
 			c := v.game.Card(id)
-			st := rowState{cursor: focused && n == v.at}
+			st := rowState{cursor: focused && n == v.at, selected: v.picks[id]}
 			if c.Tapped {
 				st.glyph, st.glyphCol = "T", theme.Highlight
 			}
 			if n == v.at {
 				cursorLine = len(out)
 			}
-			out = append(out, renderRowCol(c.Card, sortMana, st, width, 0))
+			// What is attached to a card hangs under it, indented.
+			indent := ""
+			if c.AttachedTo >= 0 {
+				indent = "  "
+			}
+			out = append(out, indent+renderRowCol(c.Card, sortMana, st, width-len(indent), 0))
+			// Counters and a note go on a line of their own under the card,
+			// wrapped, so a narrow panel still shows all of them.
+			if marks := fishMarks(c); marks != "" {
+				pad := indent + strings.Repeat(" ", gutter)
+				for _, line := range mutedLines(marks, maxInt(width-len(pad), 1)) {
+					out = append(out, pad+line)
+				}
+			}
 			n++
 		}
 	}
@@ -223,6 +290,30 @@ func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
 	}
 	end := minInt(v.offset+height, len(out))
 	return fillTo(out[minInt(v.offset, end):end], width, height)
+}
+
+// fishMarks is what a card has on it, as a line: its counters (and what they
+// make it, for a creature with a number for power and toughness), then its
+// note.
+func fishMarks(c goldfish.Card) string {
+	var parts []string
+	if n := c.Counters; n != 0 {
+		sign, abs := "+", n
+		if n < 0 {
+			sign, abs = "-", -n
+		}
+		s := sign + itoa(abs) + "/" + sign + itoa(abs)
+		pw, okP := statValue(c.Card.Card.Power)
+		tg, okT := statValue(c.Card.Card.Toughness)
+		if okP && okT && pw >= 0 && tg >= 0 {
+			s += " → " + itoa(pw+n) + "/" + itoa(tg+n)
+		}
+		parts = append(parts, s)
+	}
+	if c.Note != "" {
+		parts = append(parts, c.Note)
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
@@ -245,19 +336,43 @@ func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 
 	g := v.game
 	id, onCard := v.current()
+	sel := v.selection()
 	// The statistics count a list of cards, and a game isn't one (yet): s
 	// here would open an empty column.
 	if keymap.Lookup(keymap.Global, k) == keymap.GlobalStats {
 		return true, nil
 	}
-	switch keymap.Lookup(keymap.Goldfish, k) {
-	case keymap.GoldfishPlay:
-		if z, ok := v.currentZone(); ok && z != goldfish.Battlefield {
-			to := goldfish.PlayZone(g.Card(id).Card)
-			g.Move(id, to, false)
-			if to != goldfish.Battlefield {
-				m.notice = g.Card(id).Card.Card.Name + " → " + to.String()
+	action := keymap.Lookup(keymap.Goldfish, k)
+	switch action {
+	case keymap.GoldfishPick:
+		if onCard {
+			if v.picks == nil {
+				v.picks = map[int]bool{}
 			}
+			if v.picks[id] {
+				delete(v.picks, id)
+			} else {
+				v.picks[id] = true
+			}
+			v.at = minInt(v.at+1, n-1)
+		}
+		return true, nil
+	case keymap.GoldfishPlay:
+		var gone []string
+		g.Together(func() {
+			for _, id := range sel {
+				if z, _ := g.ZoneOf(id); z == goldfish.Battlefield {
+					continue
+				}
+				to := goldfish.PlayZone(g.Card(id).Card)
+				g.Move(id, to, false)
+				if to != goldfish.Battlefield {
+					gone = append(gone, g.Card(id).Card.Card.Name)
+				}
+			}
+		})
+		if len(gone) > 0 {
+			m.notice = strings.Join(gone, ", ") + " → graveyard"
 		}
 	case keymap.GoldfishDraw:
 		if d := g.Draw(1); len(d) == 1 {
@@ -281,14 +396,72 @@ func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 		if onCard {
 			m.fishMove = true
 		}
+		return true, nil // the picks stay for the zone
 	case keymap.GoldfishLook:
 		if !g.Look() {
 			m.notice = "every card left in the library is face up"
 		}
 	case keymap.GoldfishTap:
-		if onCard {
-			g.Tap(id)
+		g.Together(func() {
+			for _, id := range sel {
+				g.Tap(id)
+			}
+		})
+	case keymap.GoldfishCountUp, keymap.GoldfishCountDown:
+		delta := 1
+		if action == keymap.GoldfishCountDown {
+			delta = -1
 		}
+		g.Together(func() {
+			for _, id := range sel {
+				g.AddCounters(id, delta)
+			}
+		})
+		return true, nil // the picks stay, for another counter
+	case keymap.GoldfishNote:
+		var on []int
+		for _, id := range sel {
+			if z, _ := g.ZoneOf(id); goldfish.Noting(z) {
+				on = append(on, id)
+			}
+		}
+		if len(on) == 0 {
+			m.notice = "notes go on cards on the battlefield, in exile and in the command zone"
+			return true, nil
+		}
+		v.noting = on
+		p.ask(askFishNote, "note", g.Card(on[0]).Note)
+		p.askInput.Placeholder = "L4, x2, stun; empty rubs it out"
+		return true, nil
+	case keymap.GoldfishAttach:
+		if !onCard {
+			return true, nil
+		}
+		switch {
+		case len(v.picks) == 0 && g.Card(id).AttachedTo >= 0:
+			g.Detach(id)
+			m.notice = g.Card(id).Card.Card.Name + " is attached to nothing"
+		case len(v.picks) == 0:
+			m.notice = "pick what to attach with " + keymap.Hint(keymap.Goldfish, keymap.GoldfishPick) + ", then " +
+				keymap.Hint(keymap.Goldfish, keymap.GoldfishAttach) + " on the card to attach it to"
+			return true, nil
+		default:
+			host := g.Card(g.Host(id)).Card.Card.Name
+			if n := g.Attach(sel, id); n > 0 {
+				m.notice = itoa(n) + " attached to " + host
+			} else {
+				m.notice = "attach cards on the battlefield to a card there"
+			}
+		}
+		// The rows moved about; the cursor stays on its card.
+		for i, other := range v.order() {
+			if other == id {
+				v.at = i
+			}
+		}
+	case keymap.GoldfishToken:
+		cmd := m.askToken(v, p)
+		return true, cmd
 	case keymap.GoldfishUntapAll:
 		if !g.UntapAll() {
 			m.notice = "nothing is tapped"
@@ -303,6 +476,9 @@ func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 	default:
 		return false, nil
 	}
+	// What was picked has been acted on (or the game has moved on under
+	// it), so the picks go.
+	v.picks = nil
 	v.clamp()
 	return true, nil
 }
@@ -317,29 +493,47 @@ func (v *fishView) info(width int) []string {
 	return cardInfo(c, width, v.rules, rs, nil, nil)
 }
 
-// keys is what works on the card under the cursor and on the game, offered
-// only where it would do something.
+// keys is what works on the card under the cursor (or the picks) and on the
+// game, offered only where it would do something.
 func (v *fishView) keys() []hintGroup {
 	g := v.game
 	gk := func(what string, a keymap.Action) [2]string { return hint(what, keymap.Goldfish, a) }
 	var card [][2]string
-	if z, ok := v.currentZone(); ok {
-		if z != goldfish.Battlefield {
-			id, _ := v.current()
+	id, onCard := v.current()
+	if onCard {
+		if v.selectionIn(func(z goldfish.Zone) bool { return z != goldfish.Battlefield }) {
 			what := "play"
-			if goldfish.PlayZone(g.Card(id).Card) != goldfish.Battlefield {
+			if sel := v.selection(); len(sel) == 1 && goldfish.PlayZone(g.Card(sel[0]).Card) != goldfish.Battlefield {
 				what = "cast (→ graveyard)"
 			}
 			card = append(card, gk(what, keymap.GoldfishPlay))
-		} else {
-			id, _ := v.current()
+		}
+		if v.selectionIn(func(z goldfish.Zone) bool { return z == goldfish.Battlefield }) {
 			what := "tap"
-			if g.Card(id).Tapped {
+			if sel := v.selection(); len(sel) == 1 && g.Card(sel[0]).Tapped {
 				what = "untap"
 			}
 			card = append(card, gk(what, keymap.GoldfishTap))
 		}
 		card = append(card, gk("move to…", keymap.GoldfishMove))
+		if v.selectionIn(goldfish.Counting) {
+			card = append(card, hint("+1/+1 counter", keymap.Goldfish, keymap.GoldfishCountUp, keymap.GoldfishCountDown))
+		}
+		if v.selectionIn(goldfish.Noting) {
+			card = append(card, gk("note", keymap.GoldfishNote))
+		}
+		what := "pick"
+		if v.picks[id] {
+			what = "unpick"
+		}
+		card = append(card, gk(what, keymap.GoldfishPick))
+		z, _ := g.ZoneOf(id)
+		switch {
+		case len(v.picks) > 0 && z == goldfish.Battlefield:
+			card = append(card, gk("attach the picks here", keymap.GoldfishAttach))
+		case len(v.picks) == 0 && g.Card(id).AttachedTo >= 0:
+			card = append(card, gk("detach", keymap.GoldfishAttach))
+		}
 	}
 	var game [][2]string
 	if g.Count(goldfish.Library) > 0 {
@@ -352,6 +546,7 @@ func (v *fishView) keys() []hintGroup {
 	if g.TappedCount() > 0 {
 		game = append(game, gk("untap all", keymap.GoldfishUntapAll))
 	}
+	game = append(game, gk("make a token", keymap.GoldfishToken))
 	game = append(game, gk("mulligan", keymap.GoldfishMulligan))
 	if g.CanUndo() {
 		game = append(game, gk("undo", keymap.GoldfishUndo))
@@ -365,7 +560,14 @@ func (v *fishView) keys() []hintGroup {
 	}
 }
 
-func (v *fishView) clear() bool { return false }
+// clear drops the picks, for esc.
+func (v *fishView) clear() bool {
+	if len(v.picks) == 0 {
+		return false
+	}
+	v.picks = nil
+	return true
+}
 
 // ── m: moving a card to a zone ──────────────────────────────────
 
@@ -402,10 +604,15 @@ func (m Model) fishMoveHints() [][2]string {
 	if v == nil {
 		return nil
 	}
-	from, _ := v.currentZone()
+	// A zone every card being moved is already in isn't offered.
+	from := map[goldfish.Zone]bool{}
+	for _, id := range v.selection() {
+		z, _ := v.game.ZoneOf(id)
+		from[z] = true
+	}
 	var out [][2]string
 	for _, mv := range fishMoves {
-		if mv.zone == from && mv.zone != goldfish.Library {
+		if len(from) == 1 && from[mv.zone] && mv.zone != goldfish.Library {
 			continue
 		}
 		out = append(out, hint(mv.what, keymap.FishMove, mv.action))
@@ -435,18 +642,24 @@ func (m *Model) handleFishMove(key string) {
 	if v == nil {
 		return
 	}
-	id, ok := v.current()
-	if !ok {
-		return
-	}
+	sel := v.selection()
 	action := keymap.Lookup(keymap.FishMove, key)
 	for _, mv := range fishMoves {
 		if mv.action != action {
 			continue
 		}
-		if v.game.Move(id, mv.zone, mv.bottom) {
-			m.notice = v.game.Card(id).Card.Card.Name + " → " + mv.what
+		var moved []string
+		v.game.Together(func() {
+			for _, id := range sel {
+				if v.game.Move(id, mv.zone, mv.bottom) {
+					moved = append(moved, v.game.Card(id).Card.Card.Name)
+				}
+			}
+		})
+		if len(moved) > 0 {
+			m.notice = strings.Join(moved, ", ") + " → " + mv.what
 		}
+		v.picks = nil
 		v.clamp()
 		return
 	}
@@ -466,6 +679,10 @@ type fishLoadedMsg struct {
 func loadFish(panelID int, name string, s goldfish.Saved) tea.Cmd {
 	return func() tea.Msg {
 		cards, _ := resolveFish(s.Entries())
+		var token func(goldfish.SavedCard) (deck.Card, bool)
+		if s.HasTokens() {
+			token = fishTokens(s)
+		}
 		byPrinting := map[string]deck.Card{}
 		byName := map[string]deck.Card{}
 		for _, c := range cards {
@@ -473,6 +690,9 @@ func loadFish(panelID int, name string, s goldfish.Saved) tea.Cmd {
 			byName[strings.ToLower(c.Card.Name)] = c
 		}
 		find := func(sc goldfish.SavedCard) (deck.Card, bool) {
+			if sc.Token {
+				return token(sc)
+			}
 			c, ok := byPrinting[printingKey(sc.Name, sc.Set, sc.Number)]
 			if !ok {
 				c, ok = byName[strings.ToLower(sc.Name)]
