@@ -1,6 +1,11 @@
 package moxfield
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -93,5 +98,39 @@ func TestUserDecksAreOrderedLegalThenNewest(t *testing.T) {
 	want := "new done|old done|new wip|old wip|undated wip"
 	if strings.Join(got, "|") != want {
 		t.Errorf("\n got %s\nwant %s", strings.Join(got, "|"), want)
+	}
+}
+
+func TestFollowingLoadsEveryDeckOfABigAccount(t *testing.T) {
+	// Following is how you find one deck with / in the lists panel, so a
+	// deck the follow didn't load can't be found at all. Wizards of the
+	// Coast's precons were 2,187 decks in 22 pages; at five pages, Draconic
+	// Domination (2017) was never among them.
+	const pages = 23
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		page, _ := strconv.Atoi(r.URL.Query().Get("pageNumber"))
+		data := make([]map[string]any, moxUserPageSize)
+		for i := range data {
+			data[i] = map[string]any{
+				"name":          fmt.Sprintf("deck %d-%d", page, i),
+				"publicId":      fmt.Sprintf("id%d-%d", page, i),
+				"createdByUser": map[string]string{"userName": "WizardsOfTheCoast"},
+			}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"totalPages": pages, "data": data})
+	}))
+	defer srv.Close()
+	old := moxSearchURL
+	moxSearchURL = srv.URL + "/?pageNumber=%d&pageSize=%d&authorUserNames=%s"
+	defer func() { moxSearchURL = old }()
+
+	_, decks, err := UserDecks("WizardsOfTheCoast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decks) != pages*moxUserPageSize || requests != pages {
+		t.Errorf("got %d decks in %d requests, want %d in %d", len(decks), requests, pages*moxUserPageSize, pages)
 	}
 }

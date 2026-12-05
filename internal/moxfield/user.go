@@ -21,23 +21,26 @@ import (
 // public decks are ever returned — a private or unlisted deck isn't visible
 // to anyone not signed in, including us.
 
-const (
-	// showIllegal is not optional. Without it the search answers with only
-	// the decks that are legal in their format, which for anyone who builds
-	// decks in the open is a small fraction of them: an account with 42
-	// public decks came back with 11, and the 31 it left out were the ones
-	// mid-build — 157 cards, or 3, or none yet. Those are precisely the
-	// decks you'd open to work on.
-	moxSearchURL = "https://api2.moxfield.com/v2/decks/search" +
-		"?pageNumber=%d&pageSize=%d&sortType=updated&sortDirection=descending" +
-		"&showIllegal=true&authorUserNames=%s"
+// showIllegal is not optional. Without it the search answers with only
+// the decks that are legal in their format, which for anyone who builds
+// decks in the open is a small fraction of them: an account with 42
+// public decks came back with 11, and the 31 it left out were the ones
+// mid-build — 157 cards, or 3, or none yet. Those are precisely the
+// decks you'd open to work on. A var so a test can point it elsewhere.
+var moxSearchURL = "https://api2.moxfield.com/v2/decks/search" +
+	"?pageNumber=%d&pageSize=%d&sortType=updated&sortDirection=descending" +
+	"&showIllegal=true&authorUserNames=%s"
 
+const (
 	// Moxfield serves up to a hundred at a time.
 	moxUserPageSize = 100
 
-	// A ceiling on how much of a prolific account to pull down. Five pages
-	// is five hundred decks, which is more than anyone will scroll.
-	moxUserMaxPages = 5
+	// A ceiling on how much of a prolific account to pull down. Following
+	// is how a deck is found with / in the lists panel, so a deck left out
+	// can't be found at all: the whole account is loaded. Wizards of the
+	// Coast's precons are 2,187 decks in 22 pages (2026-12-05); fifty pages
+	// is 5,000 decks, a bound rather than a limit anyone meets.
+	moxUserMaxPages = 50
 )
 
 // UserDeck is one deck in someone's list. Enough to choose by without
