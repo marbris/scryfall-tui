@@ -908,6 +908,13 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 			m.takeOutCtag(e.slug)
 			return true, nil
 		}
+		if e.tagRef {
+			// Under the global tags a list is a pin, and d takes the pin
+			// out, as t does; the list itself is deleted from its own row.
+			m.togglePin(e.slug, e.name)
+			l.refresh()
+			return true, nil
+		}
 		if e.kind == entryLocal {
 			// A deck file is the only one of the three that loses work.
 			// Following and unfollowing are free, so they just happen.
@@ -1009,7 +1016,10 @@ func (l *deckList) info(width int) []string {
 		out = append(out, legalityLines(e.legal, width)...)
 		out = append(append(out, ""), mutedLines("enter: open", width)...)
 		toggle := "t: pin to the global tags"
-		if globalTags.active(e.slug) {
+		switch {
+		case e.tagRef:
+			toggle = keymap.Hint(keymap.Decks, keymap.DecksGlobalTags) + " " + keymap.Hint(keymap.Decks, keymap.DecksDelete) + ": unpin from the global tags"
+		case globalTags.active(e.slug):
 			toggle = "t: unpin from the global tags"
 		}
 		out = append(out, mutedLines(toggle, width)...)

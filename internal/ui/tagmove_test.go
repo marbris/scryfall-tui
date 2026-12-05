@@ -243,3 +243,48 @@ func TestTXFromAnotherListClearsOnlyThePickedCardsInTheEditingDeck(t *testing.T)
 		t.Error("Rancor lost its tag, though it wasn't picked")
 	}
 }
+
+func TestDUnderTheGlobalTagsUnpinsAndNeverDeletes(t *testing.T) {
+	resetDecks(t)
+	withPinned(t, "ramp-cards", "name: ramp-cards\nformat: tags\n[mainboard]\n1 Sol Ring [ramp]\n")
+	m := openPanel(sized(160, 30), "d", "")
+	l := m.ws.current().top().(*deckList)
+	cursorOnSlug(t, l, entryLocal, "ramp-cards")
+	m = drive(m, "t")
+	if !globalTags.active("ramp-cards") {
+		t.Fatal("t didn't pin the list")
+	}
+	// The list's second row, under the global tags.
+	cursorOnSlug(t, l, entryFolder, globalTagsFolder)
+	m = drive(m, "enter")
+	at := -1
+	for i, r := range l.rows {
+		if r.tagRef && r.slug == "ramp-cards" {
+			at = i
+		}
+	}
+	if at < 0 {
+		t.Fatalf("no row under the global tags: %v", l.rows)
+	}
+	l.cursor.at = at
+	if info := stripANSI(strings.Join(l.info(60), " ")); !strings.Contains(info, "t d: unpin from the global tags") {
+		t.Errorf("its information doesn't say d unpins: %s", info)
+	}
+	m = drive(m, "d")
+	if l.confirming != nil {
+		t.Fatal("d asks to delete the list")
+	}
+	if globalTags.active("ramp-cards") {
+		t.Error("d didn't unpin it")
+	}
+	if _, err := deck.Read("ramp-cards"); err != nil {
+		t.Errorf("the list is gone: %v", err)
+	}
+	// Its own row still deletes, after asking.
+	cursorOnSlug(t, l, entryLocal, "ramp-cards")
+	m = drive(m, "d")
+	if l.confirming == nil {
+		t.Error("d on the list's own row doesn't ask to delete it")
+	}
+	drive(m, "n")
+}
