@@ -36,12 +36,12 @@ type Model struct {
 	// lastTag is what A tags with.
 	lastTag string
 
-	// quitting is the unsaved-changes question, raised when q would lose
-	// something. Explicit saving is only safe if leaving asks.
+	// quitting is the uncommitted-edits question, raised when q would leave
+	// a deck with edits that were written but never committed (tryQuit).
 	quitting bool
 
-	// stats is the statistics mode of the information panel, and the
-	// narrowing it is imposing on the lists it counts.
+	// stats is the statistics column (s), left of the information panel,
+	// and the narrowing it is imposing on the lists it counts.
 	stats statsState
 
 	// histories are the printed-text histories fetched so far, by oracle id
