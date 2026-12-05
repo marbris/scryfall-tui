@@ -401,14 +401,15 @@ func cardMeta(c deck.Card, p mtg.Card, width int, rulings []mtg.Ruling, rulingsE
 
 	// The card's own tags, then in another list's colour the ones the global
 	// tags give it — they count the same, but they aren't in this list's file —
-	// then in Tagger's the otags shown with the tags (ctrl+t) it has.
+	// then in Tagger's the computed tags it has (ctrl+t), Tagger's tags
+	// shown with the tags among them.
 	// Wrapped like Tagger's below: a well-tagged card has more than a line's worth.
-	otags := cardOtags(c)
+	otags := cardCtags(c)
 	if global := c.Borrowed; len(c.Tags) > 0 || len(global) > 0 || len(otags) > 0 {
 		var parts []string
 		parts = append(parts, tagPieces(c.Tags, lipgloss.NewStyle().Foreground(theme.Highlight), stats.NamedTagRow)...)
 		parts = append(parts, tagPieces(global, lipgloss.NewStyle().Foreground(theme.MemberOther), stats.NamedTagRow)...)
-		parts = append(parts, tagPieces(otags, lipgloss.NewStyle().Foreground(theme.Info), stats.OtagRow)...)
+		parts = append(parts, tagPieces(otags, lipgloss.NewStyle().Foreground(theme.Info), globalTags.rowOf)...)
 		out = append(out, "")
 		out = append(out, packStyled(parts, " ", width)...)
 	}

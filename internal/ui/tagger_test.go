@@ -199,8 +199,8 @@ func TestAltTShowsATaggerTagWithTheTagsAndKeepsIt(t *testing.T) {
 	if !ok || r.Count != 2 || r.Path != "otag:removal" {
 		t.Fatalf("removal isn't among the tags counting 2: %+v", r)
 	}
-	if got := loadOtags(); len(got) != 1 || got[0] != "removal" {
-		t.Errorf("globalotags.json holds %v", got)
+	if got := loadCtags(); len(got) != 1 || got[0].Name != "removal" || got[0].Query != "otag:removal" {
+		t.Errorf("computedtags.json holds %+v", got)
 	}
 
 	// Taken out again from its row among the tags.
@@ -213,8 +213,8 @@ func TestAltTShowsATaggerTagWithTheTagsAndKeepsIt(t *testing.T) {
 	if _, ok := findRow(m.statGroups(), "Tags", "removal"); ok {
 		t.Error("removal is still among the tags")
 	}
-	if got := loadOtags(); len(got) != 0 {
-		t.Errorf("globalotags.json still holds %v", got)
+	if got := loadCtags(); len(got) != 0 {
+		t.Errorf("computedtags.json still holds %+v", got)
 	}
 }
 

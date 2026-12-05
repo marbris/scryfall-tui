@@ -8,7 +8,6 @@ import (
 
 	"ttr/internal/deck"
 	"ttr/internal/state"
-	"ttr/internal/stats"
 )
 
 // Global tags: tags that hold across every list on screen.
@@ -48,10 +47,10 @@ type tagIndex struct {
 	// read, by slug. Pinned lists run to thousands of lines and rebuild runs
 	// after every edit, so a file is read again only once it has changed.
 	read map[string]readList
-	// otags is the Scryfall Tagger tags ctrl+t has put among the tags in the
-	// statistics, by label. They aren't lent to the cards: they're rows of
-	// the Tags group, counting what Tagger says, in Tagger's colour.
-	otags []string
+	// ctags is the computed tags (ctags.go): filters kept under a name,
+	// rows of the Tags group in Tagger's colour. They aren't lent to the
+	// cards: each card is matched against them as it's drawn or counted.
+	ctags []*computedTag
 }
 
 type readList struct {
@@ -92,53 +91,6 @@ func loadPinned() []string {
 
 func savePinned(slugs []string) {
 	state.Save(slugs, state.GlobalTags, state.TagLists)
-}
-
-// loadOtags reads which otags were shown with the tags.
-func loadOtags() []string {
-	var labels []string
-	if !state.Load(&labels, state.GlobalOtags) {
-		return nil
-	}
-	return labels
-}
-
-func saveOtags(labels []string) {
-	state.Save(labels, state.GlobalOtags)
-}
-
-func (x *tagIndex) hasOtag(label string) bool {
-	for _, o := range x.otags {
-		if o == label {
-			return true
-		}
-	}
-	return false
-}
-
-// toggleOtag shows an otag with the tags or stops showing it, and says which.
-func (x *tagIndex) toggleOtag(label string) bool {
-	x.gen++
-	for i, o := range x.otags {
-		if o == label {
-			x.otags = append(x.otags[:i:i], x.otags[i+1:]...)
-			return false
-		}
-	}
-	x.otags = append(x.otags, label)
-	return true
-}
-
-// cardOtags is the otags shown with the tags that Tagger gives a card,
-// counting the tags under each, as their rows in the statistics do.
-func cardOtags(c deck.Card) []string {
-	var out []string
-	for _, label := range globalTags.otags {
-		if stats.OtagRow(label).Match(c) {
-			out = append(out, label)
-		}
-	}
-	return out
 }
 
 func (x *tagIndex) active(slug string) bool {

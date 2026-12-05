@@ -230,6 +230,7 @@ its rows are in the filter), and Tutor remembers which are open. Build a filter 
 | `ctrl+b` | clear the filter |
 | | on a row already in the filter, `ctrl+a` `ctrl+o` `ctrl+n` switch it to that join; the same key twice takes it out |
 | `ctrl+p` | show the odds of drawing each row in your opening hand |
+| `ctrl+t` | on a Scryfall Tagger tag: show it among your tags (again: take it out) · on a filter kept as a tag: take it out · elsewhere, with a filter: keep the filter as a tag (see *Filters as tags*) |
 
 The list keeps its own keys while the panel is open, and `J` `K` still scroll the card beside it: `j` `k` move through the cards, `a` `x` add
 and remove, `esc` clears the filters a step at a time, `h` `l` move between lists and `e` `E`
@@ -240,10 +241,20 @@ the list to `(creature OR artifact) AND NOT ramp`.
 
 ![The statistics panel, filtered to a combination of categories](screenshots/stats-filter.png)
 
-`p` swaps the counts for the chance of at least one card from each row in your opening seven. Press
+`ctrl+p` swaps the counts for the chance of at least one card from each row in your opening seven. Press
 it again for at least two, three or four.
 
 ![Opening-hand odds for each tag, type and color](screenshots/odds.png)
+
+### Filters as tags
+
+A filter you use often can be kept as a tag. Filter a list with `/`, the statistics or both, press
+`ctrl+t` and give it a name: `otag:ramp -o:treasure` with *Creature* taken out could be `real ramp`.
+It then sits among the tags in every list, in Scryfall Tagger's color, counting the cards the filter
+would keep, and it follows your edits as you make them. Its filter shows under it when it's
+highlighted in the statistics, the info panel lists it with the card's tags, and `F` and the
+statistics filter by it like any other tag. Keeping a filter under a name you've used replaces it;
+`ctrl+t` on its row in the statistics takes it out. Nothing is written into your lists.
 
 ## Tagging
 
@@ -354,7 +365,7 @@ From the statistics:
 
 1. In your list, press `s` to open the statistics.
 2. `ctrl+k` to the Scryfall Tagger group (it's the last group, one step up from the top), then
-   `J` to the tag you want.
+   `ctrl+j` to the tag you want.
 3. `ctrl+a` to filter the list by it, and `s` to close the statistics.
 4. `V` to select every card left, and `t` to tag them.
 5. Type a name for the tag and press `enter`.
@@ -560,6 +571,7 @@ ttr cache clear [kind]          # delete it, all of it or one kind
 | Key | Does |
 | --- | --- |
 | `/` | filter as you type: plain words, or some of Scryfall's syntax (see *Filtering*) |
+| `ctrl+t` | keep the filter as a tag (see *Filters as tags*) |
 | `.` `>` | next / previous first sort |
 | `,` `<` | next / previous second sort |
 | `alt+.` `alt+,` | reverse the first / second sort |

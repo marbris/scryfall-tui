@@ -100,7 +100,8 @@ const defaultQuerySort = 9
 
 func New() Model {
 	go nerdFont() // looked for while the rest starts up
-	globalTags = &tagIndex{slugs: loadPinned(), otags: loadOtags()}
+	globalTags = &tagIndex{slugs: loadPinned(), ctags: loadCtags()}
+	globalTags.compileCtags()
 	globalTags.rebuild(nil)
 	return Model{
 		ws:           newWorkspace(),

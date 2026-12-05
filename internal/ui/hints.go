@@ -142,6 +142,8 @@ func (m Model) hintGroups() []hintGroup {
 	case askAddTag:
 		return []hintGroup{{"", [][2]string{{"tab shift+tab", "complete the tag"},
 			{"enter", "add and tag (empty: just add)"}, {"esc", "leave"}}}}
+	case askKeepFilter:
+		return []hintGroup{{"", keepFilterKeys(p)}}
 	}
 
 	// F's picker has every key while it's up.
@@ -310,7 +312,7 @@ func (m Model) iHint(p *panel) (string, bool) {
 // keys, while it is up and has a list to count.
 func (m Model) statsHintGroups() []hintGroup {
 	p := m.ws.current()
-	if p == nil || (p.searchOpen && p.search.Focused()) || !m.stats.open || m.statList() == nil || m.picking() != nil {
+	if p == nil || m.barFocused() || !m.stats.open || m.statList() == nil || m.picking() != nil {
 		return nil
 	}
 	return dropUnbound([]hintGroup{{"statistics", m.statsHints()}})
@@ -320,7 +322,7 @@ func (m Model) statsHintGroups() []hintGroup {
 // keys that move within what it shows.
 func (m Model) infoHintGroups() []hintGroup {
 	p := m.ws.current()
-	if p == nil || (p.searchOpen && p.search.Focused()) {
+	if p == nil || m.barFocused() {
 		return nil
 	}
 	if m.picking() != nil {
@@ -516,6 +518,19 @@ func (m Model) infoKeys(p *panel) [][2]string {
 	)
 }
 
+// keepFilterKeys is the keep-the-filter prompt's keymap. enter names the
+// filter it keeps when that's short enough to read in a hint; a long one is
+// in the list's header already.
+func keepFilterKeys(p *panel) [][2]string {
+	what := "keep the filter as a tag"
+	if p.keeping != nil {
+		if def := p.keeping.definition(); textWidth(def) <= 40 {
+			what = "keep " + def + " as a tag"
+		}
+	}
+	return [][2]string{{"enter", what}, {"esc", "leave"}}
+}
+
 // statsHints are the keys while the statistics have them. tab reorders the
 // tags, so it is offered only on one, naming the order it would switch to.
 func (m Model) statsHints() [][2]string {
@@ -554,11 +569,7 @@ func (m Model) statsHints() [][2]string {
 		}
 		keys = append(keys, hint(what, keymap.Stats, keymap.StatsExpand))
 	}
-	if label, ok := m.otagUnder(); ok {
-		what := "show with the tags"
-		if globalTags.hasOtag(label) {
-			what = "take out of the tags"
-		}
+	if what, ok := m.ctrlTHint(); ok {
 		keys = append(keys, hint(what, keymap.Stats, keymap.StatsOtag))
 	}
 	return keys

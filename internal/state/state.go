@@ -38,9 +38,11 @@ const (
 	// It was TagLists until 8.0.0.
 	GlobalTags = "globaltags.json"
 	TagLists   = "taglists.json"
-	// GlobalOtags is the Scryfall Tagger tags shown with the tags, ctrl+t
-	// in the statistics (ui/globaltags.go).
-	GlobalOtags = "globalotags.json"
+	// ComputedTags is the filters kept under a name with ctrl+t, shown with
+	// the tags (ui/ctags.go). It was GlobalOtags, a list of Scryfall Tagger
+	// tags, until 11.2.0; each of those is read as the filter otag:X.
+	ComputedTags = "computedtags.json"
+	GlobalOtags  = "globalotags.json"
 	// ShareEditing is the link windows switch: there, it's on. Empty.
 	ShareEditing = "share-editing"
 	// Editing is the deck every linked ttr edits (ui/share.go).

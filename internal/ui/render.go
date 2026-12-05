@@ -94,7 +94,9 @@ func (m Model) viewPanel(p *panel, index, width, height, headHeight int) string 
 	// the editing deck's panel carries the keys that change it. One panel
 	// can be both, and then has both, each under its own rule.
 	var hints []string
-	if m.hintsExpanded && !picking {
+	// A prompt or search bar with the cursor has every key, and offers its
+	// own along the top: the panels' keys would be keys that type.
+	if m.hintsExpanded && !picking && !m.barFocused() {
 		var blocks [][]hintGroup
 		if focused {
 			blocks = append(blocks, m.panelHintGroups(p))
@@ -695,7 +697,7 @@ func (m Model) barFocused() bool {
 		return false
 	}
 	switch p.asking {
-	case askAddCard, askOtag, askTag, askTagMove, askAddTag, askGlobalTags, askRenameTag:
+	case askAddCard, askOtag, askTag, askTagMove, askAddTag, askGlobalTags, askRenameTag, askKeepFilter:
 		return true
 	}
 	return p.searchOpen && p.search.Focused()

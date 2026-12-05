@@ -137,19 +137,19 @@ func (m Model) statGroups() []stats.Group {
 		return memo.groups
 	}
 	counted, source := m.statCards()
+	otags, computed := shownCtags()
 	groups := stats.GroupsBy(source, counted, stats.Options{TagsByName: m.stats.tagsByName,
-		Open: m.stats.openTags, Otags: shownOtags(l), Keep: taggerKept(l)})
+		Open: m.stats.openTags, Otags: withFilterOtags(otags, l), Computed: computed, Keep: taggerKept(l)})
 	if memo != nil && l != nil {
 		memo.key, memo.groups, memo.ok = key, groups, true
 	}
 	return groups
 }
 
-// shownOtags is the otags the Tags group shows: the ones shown with the
+// withFilterOtags is the otags the Tags group shows: the ones shown with the
 // tags, and any otag in the list's filter — one F picked off a card, say —
 // so it has a row to be taken off from.
-func shownOtags(l *cardList) []string {
-	out := globalTags.otags
+func withFilterOtags(out []string, l *cardList) []string {
 	if l == nil {
 		return out
 	}
@@ -348,40 +348,85 @@ func (m *Model) toggleBranch() bool {
 	return true
 }
 
-// otagUnder is the Scryfall Tagger tag ctrl+t would put among the tags, or
-// take out: the highlighted Tagger row's, or an otag row's in the Tags group.
-func (m Model) otagUnder() (string, bool) {
+// ctrlT is what ctrl+t does in the statistics, by the row under it.
+type ctrlT int
+
+const (
+	ctrlTNone ctrlT = iota
+	// ctrlTShowOtag shows the Tagger tag under it with the tags.
+	ctrlTShowOtag
+	// ctrlTDrop takes the computed tag under it out of the tags.
+	ctrlTDrop
+	// ctrlTKeep keeps the counted list's filter as a computed tag.
+	ctrlTKeep
+)
+
+// ctrlTUnder is what ctrl+t would do on the highlighted row, and the name
+// it would do it to. On a Scryfall Tagger row, or an otag row among the
+// tags, it shows that tag with the tags or takes it out; on a computed
+// tag's row it takes it out; anywhere else it keeps the filter, if the list
+// has one.
+func (m Model) ctrlTUnder() (ctrlT, string) {
 	r, ok := m.statUnder()
 	if !ok {
-		return "", false
+		return ctrlTNone, ""
 	}
+	label, isOtag := stats.OtagLabel(r)
 	if r.Group == stats.TaggerGroup && r.Label != "untagged" {
-		return r.Label, true
+		label, isOtag = r.Label, true
 	}
-	return stats.OtagLabel(r)
+	if isOtag {
+		if globalTags.hasOtag(label) {
+			return ctrlTDrop, label
+		}
+		return ctrlTShowOtag, label
+	}
+	if name, ok := stats.CtagName(r); ok {
+		return ctrlTDrop, name
+	}
+	if _, ok := filterOf(m.statList()); ok {
+		return ctrlTKeep, ""
+	}
+	return ctrlTNone, ""
 }
 
-// toggleGlobalOtag is ctrl+t: the highlighted Tagger tag shown with the
-// tags, kept across sessions, or no longer. Taken out, it leaves any filter
-// it was in too, since its row is gone from under it.
-func (m *Model) toggleGlobalOtag() bool {
-	label, ok := m.otagUnder()
-	if !ok {
+// ctrlTHint is what ctrl+t's hint says it would do.
+func (m Model) ctrlTHint() (string, bool) {
+	switch what, _ := m.ctrlTUnder(); what {
+	case ctrlTShowOtag:
+		return "show with the tags", true
+	case ctrlTDrop:
+		return "take out of the tags", true
+	case ctrlTKeep:
+		return "keep the filter as a tag", true
+	}
+	return "", false
+}
+
+// statsCtrlT is ctrl+t in the statistics. The tags it shows and takes out
+// are kept across sessions.
+func (m *Model) statsCtrlT() bool {
+	what, name := m.ctrlTUnder()
+	switch what {
+	case ctrlTShowOtag:
+		replaced := globalTags.keep(&computedTag{Name: name, Query: otagQuery(name)})
+		saveCtags(globalTags.ctags)
+		m.refreshLists()
+		m.notice = name + " shows with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on it again takes it out"
+		if replaced {
+			m.notice = name + " shows with the tags, in place of the filter kept as " + name
+		}
+	case ctrlTDrop:
+		m.dropCtag(name)
+		m.notice = name + " no longer shows with the tags"
+	case ctrlTKeep:
+		p := m.ws.current()
+		if p == nil || !m.askKeepFilter(p, m.statList()) {
+			return false
+		}
+	default:
 		return false
 	}
-	if globalTags.toggleOtag(label) {
-		m.notice = label + " shows with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on it again takes it out"
-	} else {
-		m.notice = label + " no longer shows with the tags"
-		gone := stats.OtagRow("otag:" + label)
-		for _, p := range m.ws.panels {
-			if l := p.cardsView(); l != nil && l.statFilter.Has(gone) {
-				l.statFilter = l.statFilter.Without(gone)
-				l.refresh()
-			}
-		}
-	}
-	saveOtags(globalTags.otags)
 	return true
 }
 
@@ -521,8 +566,8 @@ func (m *Model) statsKey(key string) bool {
 			return false
 		}
 	case keymap.StatsOtag:
-		// Only on a Tagger tag, or an otag among the tags.
-		if !m.toggleGlobalOtag() {
+		// On a Tagger tag or a computed tag, or with a filter to keep.
+		if !m.statsCtrlT() {
 			return false
 		}
 	case keymap.StatsTagOrder:
@@ -752,12 +797,27 @@ func (m *statsMemo) highlight(row int, under []string) []string {
 	return append(out[:at+1], append(under, out[at+1:]...)...)
 }
 
-// tagMeaning is what Scryfall Tagger says the highlighted tag means, to
-// show under it: the whole of it, wrapped and indented with the row. Most tags have no
-// description, and then it says so.
+// tagMeaning is what Scryfall Tagger says the highlighted tag means, or a
+// computed tag's filter, to show under it: the whole of it, wrapped and
+// indented with the row. Most Tagger tags have no description, and then it
+// says so.
 func (m Model) tagMeaning(width int) []string {
 	r, ok := m.statUnder()
-	if !ok || r.Group != stats.TaggerGroup || r.Label == "untagged" {
+	if !ok {
+		return nil
+	}
+	// A computed tag's meaning is its filter.
+	if name, isCtag := stats.CtagName(r); isCtag {
+		text := "taken out of the tags"
+		if t := globalTags.ctag(name); t != nil {
+			text = t.definition()
+			if t.loops {
+				text += " — uses itself, so it matches nothing"
+			}
+		}
+		return indentedMuted(text, r.Depth, width)
+	}
+	if r.Group != stats.TaggerGroup || r.Label == "untagged" {
 		return nil
 	}
 	text := "no description on Tagger"
@@ -765,7 +825,13 @@ func (m Model) tagMeaning(width int) []string {
 	if t, found := tg.Find(r.Label); found && tg.Tags[t].Description != "" {
 		text = plainMarkdown(tg.Tags[t].Description)
 	}
-	indent := strings.Repeat("  ", r.Depth+2)
+	return indentedMuted(text, r.Depth, width)
+}
+
+// indentedMuted is what's said about a row, under it: wrapped, and indented
+// past the row's label.
+func indentedMuted(text string, depth, width int) []string {
+	indent := strings.Repeat("  ", depth+2)
 	lines := wrapStyled(text, maxInt(width-len(indent), 10), lipgloss.NewStyle().Foreground(theme.TextMuted).Italic(true))
 	for i := range lines {
 		lines[i] = indent + lines[i]

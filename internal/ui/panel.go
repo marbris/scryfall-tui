@@ -155,6 +155,9 @@ type panel struct {
 	askInput textinput.Model
 	// tagComp is tab completion under way in the tag prompt.
 	tagComp *tagCompletion
+	// keeping is the filter askKeepFilter will keep, as it was when ctrl+t
+	// asked for its name.
+	keeping *computedTag
 	// tagMoveAdd is whether the tags being asked for are T a's, which adds
 	// the cards the editing deck lacks, rather than T t's.
 	tagMoveAdd bool

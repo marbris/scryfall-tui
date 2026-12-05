@@ -1,0 +1,324 @@
+package ui
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"ttr/internal/state"
+	"ttr/internal/stats"
+	"ttr/internal/theme"
+)
+
+// typeText types s a key at a time.
+func typeText(m Model, s string) Model {
+	for _, r := range s {
+		if r == ' ' {
+			m = drive(m, "space")
+			continue
+		}
+		m = drive(m, string(r))
+	}
+	return m
+}
+
+// slashFilter sets the focused list's / filter as typed.
+func slashFilter(m Model, q string) Model {
+	return drive(typeText(drive(m, "/"), q), "enter")
+}
+
+// keepAs answers ctrl+t's prompt with a name.
+func keepAs(t *testing.T, m Model, name string) Model {
+	t.Helper()
+	m = drive(m, "ctrl+t")
+	if p := m.ws.current(); p.asking != askKeepFilter {
+		t.Fatalf("ctrl+t didn't ask for a name (asking %v, notice %q)", p.asking, m.notice)
+	}
+	return drive(typeText(m, name), "enter")
+}
+
+func TestCtrlTKeepsTheSlashFilterAsATagAmongTheTags(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = slashFilter(m, "t:creature")
+	m = keepAs(t, m, "real dorks")
+
+	kept := globalTags.ctag("real dorks")
+	if kept == nil || kept.Query != "t:creature" || len(kept.Stats) != 0 {
+		t.Fatalf("kept %+v", kept)
+	}
+	if got := loadCtags(); len(got) != 1 || got[0].Name != "real dorks" || got[0].Query != "t:creature" {
+		t.Errorf("computedtags.json holds %+v", got)
+	}
+	if !strings.Contains(m.notice, "real dorks is kept with the tags") {
+		t.Errorf("notice %q", m.notice)
+	}
+
+	// It counts in the Tags group of the whole list, filter or not.
+	m = drive(m, "b", "s")
+	r, ok := findRow(m.statGroups(), "Tags", "real dorks")
+	if !ok || r.Count != 3 || r.Path != "ctag:real dorks" || r.Color != theme.Info {
+		t.Fatalf("the Tags row is %+v (found %v), want 3 creatures in Tagger's colour", r, ok)
+	}
+	// And it filters like any tag.
+	m = unfold(m)
+	m.pointAt(r)
+	m = drive(m, "ctrl+a")
+	if n := m.ws.current().cardsView().count(); n != 3 {
+		t.Errorf("filtering by it left %d cards, want 3", n)
+	}
+}
+
+func TestATagKeptFromTheStatisticsKeepsBothFilters(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = slashFilter(m, "mv<=1")
+	m = pointStat(t, drive(m, "s"), stats.TypeGroup, "Creature")
+	m = drive(m, "ctrl+a")
+	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "keep the filter as a tag") {
+		t.Fatalf("ctrl+t isn't offered on a filtered list's Creature row: %s", hints)
+	}
+	m = keepAs(t, m, "dorks")
+	kept := globalTags.ctag("dorks")
+	if kept == nil || kept.definition() != "/mv<=1 · [Creature]" {
+		t.Fatalf("kept %+v", kept)
+	}
+	// Llanowar Elves and Elvish Mystic: creatures at one.
+	m = drive(m, "b")
+	r, ok := findRow(m.statGroups(), "Tags", "dorks")
+	if !ok || r.Count != 2 {
+		t.Fatalf("dorks counts %+v, want the 2 elves", r)
+	}
+
+	// Its filter shows under it when it's highlighted, and ctrl+t on it
+	// takes it out of the tags and out of a filter it's in.
+	m = unfold(m)
+	m.pointAt(r)
+	if body := stripANSI(strings.Join(m.renderStats(70), "\n")); !strings.Contains(body, "/mv<=1 · [Creature]") {
+		t.Errorf("the definition isn't under the row:\n%s", body)
+	}
+	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "take out of the tags") {
+		t.Errorf("ctrl+t doesn't offer to take it out: %s", hints)
+	}
+	m = drive(m, "ctrl+a")
+	l := m.ws.current().cardsView()
+	if len(l.statFilter) != 1 {
+		t.Fatalf("the filter is %v", l.statFilter)
+	}
+	m = drive(m, "ctrl+t")
+	if globalTags.ctag("dorks") != nil || len(loadCtags()) != 0 {
+		t.Error("dorks is still kept")
+	}
+	if len(l.statFilter) != 0 || l.count() != len(l.all) {
+		t.Errorf("the filter still holds it: %v, %d cards", l.statFilter, l.count())
+	}
+	if _, ok := findRow(m.statGroups(), "Tags", "dorks"); ok {
+		t.Error("its row is still among the tags")
+	}
+}
+
+func TestAComputedTagShowsOnTheCardAndFPicksIt(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = keepAs(t, slashFilter(m, "t:creature"), "dork")
+	m = drive(m, "b")
+	l := m.ws.current().cardsView()
+	l.selectByName("Llanowar Elves")
+	if info := stripANSI(strings.Join(l.info(60), "\n")); !strings.Contains(info, "dork") {
+		t.Errorf("the card doesn't show its computed tag:\n%s", info)
+	}
+	c, _ := l.current()
+	var paths []string
+	for _, r := range pickRows(effective(c, l.lenderKey())) {
+		paths = append(paths, r.Path)
+	}
+	if !strings.Contains(strings.Join(paths, " "), "ctag:dork") {
+		t.Errorf("F walks %v, not the computed tag", paths)
+	}
+	l.selectByName("Sol Ring")
+	if info := stripANSI(strings.Join(l.info(60), "\n")); strings.Contains(info, "dork") {
+		t.Errorf("Sol Ring shows the computed tag:\n%s", info)
+	}
+}
+
+func TestKeepingTheSameNameReplacesIt(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = keepAs(t, slashFilter(m, "t:creature"), "x")
+	m = keepAs(t, slashFilter(drive(m, "b"), "t:artifact"), "x")
+	if !strings.Contains(m.notice, "replaced") {
+		t.Errorf("notice %q doesn't say replaced", m.notice)
+	}
+	if got := loadCtags(); len(got) != 1 || got[0].Query != "t:artifact" {
+		t.Errorf("kept %+v", got)
+	}
+}
+
+func TestAFilterThatUsesItsOwnNameIsRefused(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	var m Model
+	globalTags.keep(&computedTag{Name: "a", Query: "t:creature"})
+	globalTags.keep(&computedTag{Name: "b", Stats: []savedClause{{Op: "and", Group: "Tags", Label: "a", Path: "ctag:a"}}})
+	m.keepFilter(&computedTag{Stats: []savedClause{{Op: "and", Group: "Tags", Label: "b", Path: "ctag:b"}}}, "a")
+	if !strings.Contains(m.notice, "uses a itself") {
+		t.Errorf("notice %q", m.notice)
+	}
+	if globalTags.ctag("a").Query != "t:creature" {
+		t.Error("a was replaced by a filter that loops")
+	}
+
+	// A hand-edited file that loops matches nothing rather than hanging.
+	globalTags = &tagIndex{ctags: []*computedTag{
+		{Name: "a", Stats: []savedClause{{Op: "and", Group: "Tags", Label: "b", Path: "ctag:b"}}},
+		{Name: "b", Stats: []savedClause{{Op: "and", Group: "Tags", Label: "a", Path: "ctag:a"}}},
+	}}
+	globalTags.compileCtags()
+	for _, c := range deckSample() {
+		if len(cardCtags(c)) != 0 {
+			t.Errorf("%s has a looping tag", c.Card.Name)
+		}
+	}
+}
+
+func TestTheOtagsShownWithTheTagsBecomeComputedTags(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	if err := os.MkdirAll(state.Path(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state.Path(state.GlobalOtags), []byte(`["removal"]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := loadCtags()
+	if len(got) != 1 || got[0].Name != "removal" || got[0].Query != "otag:removal" {
+		t.Fatalf("read %+v", got)
+	}
+	if label, ok := got[0].otag(); !ok || label != "removal" {
+		t.Error("it isn't the otag it was")
+	}
+	saveCtags(got)
+	if state.Exists(state.GlobalOtags) {
+		t.Error("globalotags.json is still there")
+	}
+	if again := loadCtags(); len(again) != 1 || again[0].Query != "otag:removal" {
+		t.Errorf("read back %+v", again)
+	}
+}
+
+func TestARestoredFilterFindsAComputedTagByName(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	globalTags.keep(&computedTag{Name: "dork", Query: "t:creature"})
+	l := m.ws.current().cardsView()
+	ps := panelSession{Stats: []savedClause{{Op: "and", Group: "Tags", Label: "dork", Path: "ctag:dork"},
+		{Op: "not", Group: "Rarity", Label: "mythic"}}}
+	ps.applyLayout(l)
+	if n := l.count(); n != 2 {
+		t.Errorf("dork and not mythic left %d cards, want the 2 elves", n)
+	}
+}
+
+// flatHints is hints as "key what" strings.
+func flatHints(keys [][2]string) []string {
+	var out []string
+	for _, k := range keys {
+		out = append(out, k[0]+" "+k[1])
+	}
+	return out
+}
+
+// ── Hints ───────────────────────────────────────────────────────
+
+func TestCtrlTIsOfferedOnAListOnlyWithAFilter(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = drive(m, "?")
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") {
+		t.Errorf("offered with no filter:\n%s", view)
+	}
+	if m = drive(m, "ctrl+t"); m.ws.current().asking != askNone {
+		t.Error("ctrl+t asked for a name with no filter to keep")
+	}
+	m = slashFilter(m, "t:creature")
+	if view := stripANSI(m.View()); strings.Count(view, "keep the filter as a tag") != 1 {
+		t.Errorf("want it offered once under the list:\n%s", view)
+	}
+	// With ? off it's one of the list's keys like the rest: not shown.
+	m = drive(m, "?")
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") {
+		t.Errorf("offered with ? off:\n%s", view)
+	}
+}
+
+func TestWithTheStatisticsUpCtrlTIsOfferedByTheRowUnderIt(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	withTagger(t)
+	m := withCards(sized(170, 50), "d", taggedCards(), sortArrival)
+	m = drive(m, "s", "?")
+
+	// No filter, on a plain row: nothing.
+	m = pointStat(t, m, stats.TypeGroup, "Instant")
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") || strings.Contains(view, "ctrl+t") {
+		t.Errorf("ctrl+t offered with nothing to do:\n%s", view)
+	}
+	// On a Tagger row: show it with the tags.
+	m = pointStat(t, m, stats.TaggerGroup, "removal")
+	if view := stripANSI(m.View()); !strings.Contains(view, "show with the tags") {
+		t.Errorf("not offered on a Tagger row:\n%s", view)
+	}
+	// With a filter, on a plain row: keep it — offered once, in the
+	// statistics' column, not in the list's too.
+	m = slashFilter(m, "sol")
+	m = pointStat(t, m, stats.TypeGroup, "Instant")
+	view := stripANSI(m.View())
+	if strings.Count(view, "keep the filter as a tag") != 1 {
+		t.Errorf("want keep the filter offered once:\n%s", view)
+	}
+	m = keepAs(t, m, "rocks")
+	// On the computed tag's row: take it out.
+	m = drive(m, "b")
+	m = pointStat(t, m, "Tags", "rocks")
+	if view := stripANSI(m.View()); !strings.Contains(view, "take out of the tags") {
+		t.Errorf("not offered on the computed row:\n%s", view)
+	}
+}
+
+func TestWhileNamingAFilterOnlyThePromptsKeysAreOffered(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = slashFilter(m, "t:creature")
+	for _, expanded := range []bool{false, true} {
+		mm := m
+		if expanded {
+			mm = drive(mm, "?")
+		}
+		mm = drive(mm, "ctrl+t")
+		view := stripANSI(mm.View())
+		for _, want := range []string{"keep the filter as:", "keep /t:creature as a tag", "leave"} {
+			if !strings.Contains(view, want) {
+				t.Errorf("? %v: %q missing while naming:\n%s", expanded, want, view)
+			}
+		}
+		for _, gone := range []string{"sort", "flip", "select"} {
+			if strings.Contains(view, gone) {
+				t.Errorf("? %v: %q offered while naming:\n%s", expanded, gone, view)
+			}
+		}
+		// esc backs out, keeping nothing; an empty name does too.
+		if out := drive(mm, "esc"); out.ws.current().asking != askNone || len(globalTags.ctags) != 0 {
+			t.Error("esc didn't back out")
+		}
+		if out := drive(mm, "enter"); out.ws.current().asking != askNone || len(globalTags.ctags) != 0 {
+			t.Error("an empty name kept something")
+		}
+	}
+}

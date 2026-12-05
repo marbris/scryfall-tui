@@ -46,6 +46,9 @@ const (
 	askGlobalTags
 	// askRenameTag is T r: old/new, a tag renamed across the editing deck.
 	askRenameTag
+	// askKeepFilter is ctrl+t on a filtered list: the name to keep its
+	// filter under, as a computed tag (panel.keeping).
+	askKeepFilter
 )
 
 // addCardLabel is the i bar's label.
@@ -168,6 +171,10 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 		case askRenameTag:
 			m.renameTag(answer)
+
+		case askKeepFilter:
+			m.keepFilter(p.keeping, answer)
+			p.keeping = nil
 
 		case askWrite:
 			if l := p.cardsView(); l != nil {

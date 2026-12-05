@@ -102,6 +102,9 @@ const (
 	CardsWrite     Action = "write"
 	CardsWriteNew  Action = "write-new"
 	CardsTagMove   Action = "tag-move"
+	// CardsKeepFilter is ctrl+t: the list's filter kept as a computed tag.
+	// With the statistics up their ctrl+t (StatsOtag) does it instead.
+	CardsKeepFilter Action = "keep-filter"
 
 	DecksSortNext   Action = "sort.next"
 	DecksSortPrev   Action = "sort.prev"
@@ -253,6 +256,9 @@ var defaults = []binding{
 	{Cards, CardsWriteNew, k("W")},
 	// T is a prefix: the tags of a whole list at once, moved between lists.
 	{Cards, CardsTagMove, k("T")},
+	// The same key as the statistics' ctrl+t, which keeps the filter too
+	// on a row that isn't a tag of Tagger's or a computed one.
+	{Cards, CardsKeepFilter, k("ctrl+t")},
 
 	{Decks, DecksSortNext, k(".")},
 	{Decks, DecksSortPrev, k(">")},

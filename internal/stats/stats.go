@@ -213,19 +213,58 @@ func rarityRows(entries []deck.Card) []Row {
 
 	rows := make([]Row, 0, len(order)+len(extra))
 	for _, r := range append(order, extra...) {
-		rarity := r
-		rows = append(rows, Row{
-			Group: "Rarity", Label: rarity, Color: RarityColour(rarity),
-			Match: func(ci deck.Card) bool {
-				got := ci.Card.Rarity
-				if got == "" {
-					got = "unknown"
-				}
-				return got == rarity
-			},
-		})
+		rows = append(rows, rarityRow(r))
 	}
 	return rows
+}
+
+// rarityRow is the row for one rarity.
+func rarityRow(rarity string) Row {
+	return Row{
+		Group: "Rarity", Label: rarity, Color: RarityColour(rarity),
+		Match: func(ci deck.Card) bool {
+			got := ci.Card.Rarity
+			if got == "" {
+				got = "unknown"
+			}
+			return got == rarity
+		},
+	}
+}
+
+// RowFor is a category found again by what names it — its group, label and,
+// in a tree, path — without the cards it was counted over: a statistics
+// filter restored from the last session, or kept in a computed tag. Every
+// group's rows can be built that way. A computed tag's row can't, here: its
+// test is the caller's.
+func RowFor(group, label, path string) (Row, bool) {
+	switch {
+	case group == TaggerGroup && path != "":
+		// Found opened or not, and whether or not the tags are in yet: it
+		// asks for them as it matches.
+		return TaggerRow(path), true
+	case group == TypeGroup && IsTypePath(path):
+		return TypeRow(path), true
+	case group == "Tags" && IsTagPath(path):
+		return TagRow(path), true
+	case group == "Rarity":
+		return rarityRow(label), true
+	}
+	var rows []Row
+	switch group {
+	case "Color":
+		rows = colorRows()
+	case "Mana Value":
+		rows = cmcRows()
+	case "Price (USD)":
+		rows = priceRows()
+	}
+	for _, r := range rows {
+		if r.Label == label {
+			return r, true
+		}
+	}
+	return Row{}, false
 }
 
 // cmcRows is the mana curve. Lands are left out of it: they nearly all cost
@@ -368,6 +407,39 @@ func OtagLabel(r Row) (string, bool) {
 	return strings.CutPrefix(r.Path, otagPathPrefix)
 }
 
+// A computed tag is a filter kept under a name (ctrl+t on a list with a
+// filter): it sits among the tags in Tagger's colour, as the otags do, and
+// a card has it while the filter would keep the card. What the filter is
+// lives with the caller, which hands each row its test; the paths start
+// ctag:, apart from your tags' and the otags'.
+const ctagPathPrefix = "ctag:"
+
+// Computed is a computed tag the Tags group shows: its name, and whether a
+// card has it.
+type Computed struct {
+	Name  string
+	Match func(deck.Card) bool
+}
+
+// CtagRow is the row in the Tags group for a computed tag.
+func CtagRow(name string, match func(deck.Card) bool) Row {
+	return Row{Group: "Tags", Label: name, Path: ctagPathPrefix + name, Name: ctagPathPrefix + name,
+		Color: theme.Info, Match: match}
+}
+
+// CtagName is the computed tag a row in the Tags group stands for.
+func CtagName(r Row) (string, bool) {
+	if r.Group != "Tags" {
+		return "", false
+	}
+	return CtagPathName(r.Path)
+}
+
+// CtagPathName is the computed tag a row's path names, if it names one.
+func CtagPathName(path string) (string, bool) {
+	return strings.CutPrefix(path, ctagPathPrefix)
+}
+
 // The two rows under a tag both give.
 const (
 	OwnTagLabel      = "this list"
@@ -381,7 +453,7 @@ const (
 // Commonest is among the counted cards, the ones the list shows: filter the
 // list and the tags it leaves the most of come first. The whole list breaks
 // ties, so tags the filter has emptied keep an order among themselves.
-func tagRows(rowSource, counted []deck.Card, byName bool, open map[string]bool, otags []string) []Row {
+func tagRows(rowSource, counted []deck.Card, byName bool, open map[string]bool, otags []string, computed []Computed) []Row {
 	own := map[string]bool{}
 	borrowed := map[string]bool{}
 	base := map[string]int{}
@@ -433,6 +505,12 @@ func tagRows(rowSource, counted []deck.Card, byName bool, open map[string]bool, 
 	}
 	for _, label := range otags {
 		r := OtagRow(otagPathPrefix + label)
+		if n := count(r, rowSource); n > 0 {
+			entries = append(entries, entry{r, count(r, counted), n})
+		}
+	}
+	for _, c := range computed {
+		r := CtagRow(c.Name, c.Match)
 		if n := count(r, rowSource); n > 0 {
 			entries = append(entries, entry{r, count(r, counted), n})
 		}
@@ -551,8 +629,11 @@ type Options struct {
 	TagsByName bool
 	// Open is the tree rows opened to show their children, by path.
 	Open map[string]bool
-	// Otags is the Scryfall Tagger tags shown among the tags (ctrl+t).
+	// Otags is the Scryfall Tagger tags shown among the tags (ctrl+t): the
+	// computed tags that are just otag:X, under the name X.
 	Otags []string
+	// Computed is the other computed tags shown among the tags.
+	Computed []Computed
 	// Keep is the Scryfall Tagger paths in the filter, shown even when they
 	// count nothing, so the filter can still be taken off them.
 	Keep map[string]bool
@@ -587,7 +668,7 @@ var GroupOrder = []string{
 func GroupsBy(rowSource, counted []deck.Card, o Options) []Group {
 	tagsByName, openTags := o.TagsByName, o.Open
 	built := map[string][]Row{
-		"Tags":                     tagRows(rowSource, counted, tagsByName, openTags, o.Otags),
+		"Tags":                     tagRows(rowSource, counted, tagsByName, openTags, o.Otags, o.Computed),
 		TypeGroup:                  typeRows(rowSource, openTags),
 		"Color (excl. lands)":      colorRows(),
 		"Mana Value (excl. lands)": cmcRows(),

@@ -302,15 +302,43 @@ func (ps *panelSession) keepLayout(l *cardList) {
 	if c, ok := l.current(); ok {
 		ps.Card = c.Card.Name
 	}
-	for _, cl := range l.statFilter {
-		ps.Stats = append(ps.Stats, savedClause{Op: opName(cl.Op), Group: cl.Row.Group, Label: cl.Row.Label, Path: cl.Row.Path})
+	ps.Stats = saveClauses(l.statFilter)
+}
+
+// saveClauses is a statistics filter as it is kept: a category at a time,
+// by what names it.
+func saveClauses(e stats.Expr) []savedClause {
+	var out []savedClause
+	for _, cl := range e {
+		out = append(out, savedClause{Op: opName(cl.Op), Group: cl.Row.Group, Label: cl.Row.Label, Path: cl.Row.Path})
 	}
+	return out
+}
+
+// restoreClauses finds a kept statistics filter's categories again. One no
+// longer known is left out rather than guessed at.
+func restoreClauses(saved []savedClause) stats.Expr {
+	var e stats.Expr
+	for _, sc := range saved {
+		if r, ok := rowFor(sc); ok {
+			e, _ = e.Add(parseOp(sc.Op), r)
+		}
+	}
+	return e
+}
+
+// rowFor is a kept category's row: a computed tag's by its name, which
+// asks for the tag's filter as it matches, and the rest by stats.RowFor.
+func rowFor(sc savedClause) (stats.Row, bool) {
+	if name, ok := stats.CtagPathName(sc.Path); ok && sc.Group == "Tags" {
+		return ctagRow(name), true
+	}
+	return stats.RowFor(sc.Group, sc.Label, sc.Path)
 }
 
 // applyLayout lays a list out the way it was left. It runs when the cards
-// arrive, since the categories of a statistics filter can only be found
-// again among the cards they describe. An order no longer known, or a
-// category the list no longer has, is left out rather than guessed at.
+// arrive, so the cursor can go back to its card. An order no longer known,
+// or a category no longer known, is left out rather than guessed at.
 func (ps *panelSession) applyLayout(l *cardList) {
 	if s, ok := parseCardSort(ps.Sort1); ok {
 		l.order, l.desc1 = s, ps.Desc1
@@ -319,30 +347,7 @@ func (ps *panelSession) applyLayout(l *cardList) {
 		l.order2, l.desc2 = s, ps.Desc2
 	}
 	l.filter = ps.Filter
-	if len(ps.Stats) > 0 {
-		groups := stats.Groups(l.all, l.all)
-		for _, sc := range ps.Stats {
-			// A Tagger row is found by its path, opened or not, and whether
-			// or not the tags are in yet: it asks for them as it matches.
-			if sc.Group == stats.TaggerGroup && sc.Path != "" {
-				l.statFilter, _ = l.statFilter.Add(parseOp(sc.Op), stats.TaggerRow(sc.Path))
-				continue
-			}
-			// So is a type or subtype, opened or not.
-			if sc.Group == stats.TypeGroup && stats.IsTypePath(sc.Path) {
-				l.statFilter, _ = l.statFilter.Add(parseOp(sc.Op), stats.TypeRow(sc.Path))
-				continue
-			}
-			// And a tag, or one half of it.
-			if sc.Group == "Tags" && stats.IsTagPath(sc.Path) {
-				l.statFilter, _ = l.statFilter.Add(parseOp(sc.Op), stats.TagRow(sc.Path))
-				continue
-			}
-			if r, ok := findRow(groups, sc.Group, sc.Label); ok {
-				l.statFilter, _ = l.statFilter.Add(parseOp(sc.Op), r)
-			}
-		}
-	}
+	l.statFilter = restoreClauses(ps.Stats)
 	l.refresh()
 	// A card no longer there, or filtered away, leaves the cursor at the top.
 	if ps.Card != "" {
