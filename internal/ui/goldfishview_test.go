@@ -173,3 +173,35 @@ func TestGxAndGvWorkOnTheGamesCard(t *testing.T) {
 		t.Errorf("gX offered on a game:\n%s", view)
 	}
 }
+
+// In a game the game's keys come first: with the statistics up, enter
+// plays the card, and is offered by the game, not by the statistics.
+func TestTheGamesKeysComeBeforeTheStatistics(t *testing.T) {
+	m := goldfished(t)
+	m = drive(m, "s", "?")
+	// The highlight on a heading, where enter would open the group.
+	if heading, _ := m.onHeading(); !heading {
+		t.Fatal("the statistics' highlight isn't on a heading")
+	}
+	land := cursorOn(t, m, "Forest", goldfish.Hand)
+	view := stripANSI(m.View())
+	if !strings.Contains(view, "enter play") {
+		t.Errorf("the game doesn't offer enter while the statistics are up:\n%s", view)
+	}
+	if strings.Contains(view, "enter open the group") || strings.Contains(view, "enter fold the group") {
+		t.Errorf("the statistics offer enter on a game:\n%s", view)
+	}
+	open := len(m.stats.openGroups)
+	m = drive(m, "enter")
+	if z, _ := m.focusedFish().game.ZoneOf(land); z != goldfish.Battlefield {
+		t.Errorf("enter didn't play the card: it's in the %v", z)
+	}
+	if len(m.stats.openGroups) != open {
+		t.Error("enter opened a statistics group")
+	}
+	// The statistics keep the keys the game doesn't have.
+	m = drive(m, "ctrl+j")
+	if !m.stats.open {
+		t.Error("the statistics closed")
+	}
+}

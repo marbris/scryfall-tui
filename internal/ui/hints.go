@@ -174,8 +174,9 @@ func (m Model) hintGroups() []hintGroup {
 
 // statsTaken is every key the statistics claim while they're up, as the
 // hints write them. The list behind them still has its other keys, so its
-// hints stay — less these.
-func statsTaken() map[string]bool {
+// hints stay — less these. A goldfish game's own keys come first, so the
+// statistics take none of them there (enter plays the card).
+func (m Model) statsTaken() map[string]bool {
 	taken := map[string]bool{}
 	for _, e := range keymap.Current() {
 		if e.Scope == keymap.Stats {
@@ -184,7 +185,31 @@ func statsTaken() map[string]bool {
 			}
 		}
 	}
+	if m.focusedFish() != nil {
+		for k := range fishKeys() {
+			delete(taken, k)
+		}
+	}
 	return taken
+}
+
+// fishKeys is every key a goldfish game answers to, as the hints write it.
+func fishKeys() map[string]bool {
+	keys := map[string]bool{}
+	for _, e := range keymap.Current() {
+		if e.Scope == keymap.Goldfish {
+			for _, k := range e.Keys {
+				keys[keymap.Display(k)] = true
+			}
+		}
+	}
+	return keys
+}
+
+// fishFirst reports whether a key is the focused game's before the
+// statistics': the game goes first.
+func (m Model) fishFirst(key string) bool {
+	return m.focusedFish() != nil && keymap.Lookup(keymap.Goldfish, key) != ""
 }
 
 // panelHintGroups is what the focused panel shows at its bottom: the way
@@ -262,7 +287,7 @@ func (m Model) panelHintGroups(p *panel) []hintGroup {
 	}
 
 	if statsUp {
-		groups = withoutTaken(groups)
+		groups = m.withoutTaken(groups)
 	}
 	return dropUnbound(groups)
 }
@@ -283,8 +308,8 @@ func moveKeys() string {
 
 // withoutTaken drops the keys the statistics have claimed, and any group
 // left with nothing in it.
-func withoutTaken(groups []hintGroup) []hintGroup {
-	statsTaken := statsTaken()
+func (m Model) withoutTaken(groups []hintGroup) []hintGroup {
+	statsTaken := m.statsTaken()
 	var out []hintGroup
 	for _, g := range groups {
 		var keys [][2]string
@@ -346,7 +371,7 @@ func (m Model) infoHintGroups() []hintGroup {
 		groups := []hintGroup{{"", keys}}
 		// s closes the statistics while they're up, and their column says so.
 		if m.stats.open && m.statList() != nil {
-			groups = withoutTaken(groups)
+			groups = m.withoutTaken(groups)
 		}
 		return dropUnbound(groups)
 	}
@@ -467,7 +492,7 @@ func (m Model) editHints() [][2]string {
 		}
 	}
 	if m.stats.open && m.statList() != nil {
-		if g := withoutTaken([]hintGroup{{"", out}}); len(g) > 0 {
+		if g := m.withoutTaken([]hintGroup{{"", out}}); len(g) > 0 {
 			return g[0].keys
 		}
 		return nil
@@ -599,6 +624,24 @@ func (m Model) statsHints() [][2]string {
 	}
 	if what, ok := m.ctrlTHint(); ok {
 		keys = append(keys, hint(what, keymap.Stats, keymap.StatsOtag))
+	}
+	// In a game, a key the game answers to is the game's (enter plays), so
+	// the statistics don't offer it.
+	if m.focusedFish() != nil {
+		fish := fishKeys()
+		var kept [][2]string
+		for _, k := range keys {
+			mine := true
+			for _, f := range strings.Fields(k[0]) {
+				if fish[f] {
+					mine = false
+				}
+			}
+			if mine {
+				kept = append(kept, k)
+			}
+		}
+		keys = kept
 	}
 	return keys
 }
