@@ -189,6 +189,12 @@ const (
 	searchGap = 625 * time.Millisecond
 	// manifestGap paces /cards/manifest: 8 a minute.
 	manifestGap = 7500 * time.Millisecond
+
+	// moxfieldGap paces Moxfield, which publishes no limits. It lets about
+	// ten requests through at once and then answers 429 with Retry-After: 20
+	// (2026-12-05), so following a big account pages through, rests as
+	// asked, and goes on (moxfield.UserDecks).
+	moxfieldGap = 250 * time.Millisecond
 )
 
 // coolOff is how long to leave the API alone after a 429 that doesn't say.
@@ -198,7 +204,16 @@ const coolOff = 35 * time.Second
 // limiters are the hosts that are paced, by host name. A variable, so the
 // tests can pace a test server.
 var limiters = map[string]*limiter{
-	"api.scryfall.com": {gap: scryfallGap},
+	"api.scryfall.com":  {gap: scryfallGap, service: "Scryfall"},
+	"api2.moxfield.com": {gap: moxfieldGap, service: "Moxfield"},
+}
+
+// Pace paces a test's server the way the real services are paced, so code
+// outside this package can test what it does with RateLimited. The func it
+// returns undoes it.
+func Pace(host string, gap time.Duration) func() {
+	limiters[host] = &limiter{gap: gap}
+	return func() { delete(limiters, host) }
 }
 
 func limiterFor(host string) *limiter { return limiters[host] }
@@ -240,9 +255,10 @@ func pathLimiterFor(host, path string) *limiter {
 // One request has the turn at a time, from when it may go until it has been
 // written to the connection; the next may go a gap after that.
 type limiter struct {
-	gap  time.Duration
-	turn sync.Mutex
-	last time.Time // when the last request went out; under turn
+	gap     time.Duration
+	service string // who asks to slow down, for the notice
+	turn    sync.Mutex
+	last    time.Time // when the last request went out; under turn
 
 	mu    sync.Mutex
 	until time.Time // after a 429: nothing goes before this
@@ -251,7 +267,8 @@ type limiter struct {
 // RateLimited is a request not sent, or refused, because the service asked
 // ttr to slow down.
 type RateLimited struct {
-	Until time.Time
+	Until   time.Time
+	Service string // "Scryfall", "Moxfield"
 }
 
 func (e RateLimited) Error() string {
@@ -259,7 +276,11 @@ func (e RateLimited) Error() string {
 	if wait < time.Second {
 		wait = time.Second
 	}
-	return "Scryfall asked ttr to slow down — try again in " + wait.String()
+	who := e.Service
+	if who == "" {
+		who = "The server"
+	}
+	return who + " asked ttr to slow down — try again in " + wait.String()
 }
 
 // take waits for the turn, and then for a gap after the request before it
@@ -281,7 +302,7 @@ func (l *limiter) check() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if time.Now().Before(l.until) {
-		return RateLimited{Until: l.until}
+		return RateLimited{Until: l.until, Service: l.service}
 	}
 	return nil
 }
@@ -297,5 +318,5 @@ func (l *limiter) backOff(retryAfter string) error {
 	l.until = time.Now().Add(d)
 	until := l.until
 	l.mu.Unlock()
-	return RateLimited{Until: until}
+	return RateLimited{Until: until, Service: l.service}
 }

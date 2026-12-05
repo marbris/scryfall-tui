@@ -252,3 +252,21 @@ func TestScryfallsLimitsAreKeptWithAMargin(t *testing.T) {
 		t.Error("rulings are paced as a search")
 	}
 }
+
+func TestMoxfieldIsPacedAndNamedWhenItAsksToSlowDown(t *testing.T) {
+	// Moxfield lets about ten requests through and then answers 429 with a
+	// Retry-After; it needs the same holding back as Scryfall, and the
+	// notice should name the service that asked.
+	if limiterFor("api2.moxfield.com") == nil {
+		t.Fatal("Moxfield isn't paced")
+	}
+	err := limiterFor("api2.moxfield.com").backOff("1")
+	limiterFor("api2.moxfield.com").until = time.Time{}
+	if !strings.Contains(err.Error(), "Moxfield asked ttr to slow down") {
+		t.Errorf("error reads %q", err)
+	}
+	if !strings.Contains(limiterFor("api.scryfall.com").backOff("1").Error(), "Scryfall") {
+		t.Error("Scryfall's cool-off doesn't name Scryfall")
+	}
+	limiterFor("api.scryfall.com").until = time.Time{}
+}

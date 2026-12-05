@@ -6,6 +6,7 @@ import (
 	"ttr/internal/scryfall"
 
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -103,11 +104,22 @@ func UserDecks(user string) (string, []UserDeck, error) {
 	var mine []UserDeck
 	name := user
 
+	rests := 0
 	for page := 1; page <= moxUserMaxPages; page++ {
 		if page > 1 {
 			time.Sleep(scryfall.PageDelay)
 		}
 		body, err := fetch.Get(fmt.Sprintf(moxSearchURL, page, moxUserPageSize, url.QueryEscape(user)))
+		// Moxfield lets about ten pages through and then asks for twenty
+		// seconds' rest. Stopping there left half of a big account out, and
+		// a deck left out can't be found with /.
+		var limited fetch.RateLimited
+		if errors.As(err, &limited) && rests < 5 && time.Until(limited.Until) <= time.Minute {
+			rests++
+			time.Sleep(time.Until(limited.Until) + 100*time.Millisecond)
+			page--
+			continue
+		}
 		if err != nil {
 			// A later page failing still leaves the earlier ones worth
 			// showing.

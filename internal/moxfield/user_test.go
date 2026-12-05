@@ -1,6 +1,8 @@
 package moxfield
 
 import (
+	"ttr/internal/fetch"
+
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -132,5 +134,42 @@ func TestFollowingLoadsEveryDeckOfABigAccount(t *testing.T) {
 	}
 	if len(decks) != pages*moxUserPageSize || requests != pages {
 		t.Errorf("got %d decks in %d requests, want %d in %d", len(decks), requests, pages*moxUserPageSize, pages)
+	}
+}
+
+func TestFollowingWaitsOutMoxfieldsRateLimit(t *testing.T) {
+	// Moxfield answers the eleventh quick page with 429 and Retry-After:
+	// 20. Stopping there loaded 1,100 of Wizards of the Coast's 2,187
+	// decks; the follow should rest as asked and go on.
+	refused := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("pageNumber"))
+		if page == 2 && !refused {
+			refused = true
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(429)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"totalPages": 3, "data": []map[string]any{{
+			"name": fmt.Sprintf("deck %d", page), "publicId": fmt.Sprint(page),
+			"createdByUser": map[string]string{"userName": "WizardsOfTheCoast"},
+		}}})
+	}))
+	defer srv.Close()
+	defer fetch.Pace(strings.TrimPrefix(srv.URL, "http://"), time.Millisecond)()
+	old := moxSearchURL
+	moxSearchURL = srv.URL + "/?pageNumber=%d&pageSize=%d&authorUserNames=%s"
+	defer func() { moxSearchURL = old }()
+
+	start := time.Now()
+	_, decks, err := UserDecks("WizardsOfTheCoast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decks) != 3 {
+		t.Errorf("got %d decks, want all 3", len(decks))
+	}
+	if time.Since(start) < time.Second {
+		t.Error("it didn't wait the second Moxfield asked for")
 	}
 }
