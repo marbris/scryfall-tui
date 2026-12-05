@@ -38,7 +38,7 @@ func commanderStar() string {
 
 // detectNerdFont asks fontconfig (Linux, and macOS with it installed) for a
 // font with the star, and failing that looks for a Nerd Font by file name
-// where macOS and Windows keep fonts. ~30 ms.
+// where macOS keeps fonts. ~30 ms.
 func detectNerdFont() bool {
 	if out, err := exec.Command("fc-list", ":charset=f005", "family").Output(); err == nil {
 		return strings.TrimSpace(string(out)) != ""
@@ -52,11 +52,6 @@ func fontDirs() []string {
 	switch runtime.GOOS {
 	case "darwin":
 		return []string{filepath.Join(home, "Library", "Fonts"), "/Library/Fonts"}
-	case "windows":
-		return []string{
-			filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "Windows", "Fonts"),
-			filepath.Join(os.Getenv("WINDIR"), "Fonts"),
-		}
 	}
 	return []string{filepath.Join(home, ".local", "share", "fonts"), filepath.Join(home, ".fonts"), "/usr/share/fonts"}
 }

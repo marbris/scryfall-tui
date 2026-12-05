@@ -6,7 +6,8 @@
 //     applications folder, with Terminal=true.
 //   - macOS: a minimal Tutor.app in ~/Applications whose program is a shell
 //     script asking Terminal to run ttr.
-//   - Windows: a Tutor shortcut in the Start menu, made by PowerShell.
+//
+// Windows isn't supported (dropped 2026-12): it has no launcher.
 //
 // None has an icon. A bad logo would be worse than none, so the desktop
 // shows its generic one.
@@ -20,7 +21,6 @@ package launcher
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -38,13 +38,7 @@ func Path() string {
 	switch runtime.GOOS {
 	case "darwin":
 		return filepath.Join(home(), "Applications", "Tutor.app")
-	case "windows":
-		appData := os.Getenv("APPDATA")
-		if appData == "" {
-			return ""
-		}
-		return filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Tutor.lnk")
-	case "plan9", "js", "wasip1", "ios", "android":
+	case "windows", "plan9", "js", "wasip1", "ios", "android":
 		return ""
 	}
 	return filepath.Join(dataHome(), "applications", "ttr.desktop")
@@ -70,8 +64,6 @@ func Install(exe string) error {
 	switch runtime.GOOS {
 	case "darwin":
 		err = installApp(p, exe)
-	case "windows":
-		err = installShortcut(p, exe)
 	default:
 		err = writeFile(p, desktopEntry(exe), 0644)
 	}
@@ -139,29 +131,17 @@ func Executable() (string, bool) {
 		exe = resolved
 	}
 	if strings.Contains(exe, "go-build") || strings.HasPrefix(exe, os.TempDir()) ||
-		strings.HasSuffix(exe, ".test") || strings.HasSuffix(exe, ".test.exe") {
+		strings.HasSuffix(exe, ".test") {
 		return exe, false
 	}
 	return exe, true
-}
-
-// MoveAside renames a program to <exe>.old and deletes that once ttr has
-// exited. Windows won't delete or overwrite a program that is running, but
-// will rename it, which frees its name for a new one or for nothing.
-func MoveAside(exe string) error {
-	aside := exe + ".old"
-	os.Remove(aside)
-	if err := os.Rename(exe, aside); err != nil {
-		return err
-	}
-	return exec.Command("cmd", "/c", "ping -n 3 127.0.0.1 >nul & del /f /q \""+aside+"\"").Start()
 }
 
 // graphical reports whether there's a desktop to launch from. On Linux a
 // session over ssh has none; one is made the first time there is.
 func graphical() bool {
 	switch runtime.GOOS {
-	case "darwin", "windows":
+	case "darwin":
 		return true
 	}
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
@@ -257,32 +237,6 @@ const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
-
-// ── Windows ─────────────────────────────────────────────────────
-
-// installShortcut has PowerShell make the .lnk, through the WScript.Shell
-// COM object every Windows has; Go can't write one without cgo or a library.
-func installShortcut(lnk, exe string) error {
-	if err := os.MkdirAll(filepath.Dir(lnk), 0755); err != nil {
-		return err
-	}
-	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", shortcutScript(lnk, exe)).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("powershell: %v %s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-func shortcutScript(lnk, exe string) string {
-	return "$s = (New-Object -ComObject WScript.Shell).CreateShortcut(" + psQuote(lnk) + "); " +
-		"$s.TargetPath = " + psQuote(exe) + "; " +
-		"$s.WorkingDirectory = " + psQuote(home()) + "; " +
-		"$s.Description = 'Magic: The Gathering cards, rules and decks in the terminal'; " +
-		"$s.Save()"
-}
-
-// psQuote is a PowerShell single-quoted string: a quote inside is doubled.
-func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // ── Files ───────────────────────────────────────────────────────
 

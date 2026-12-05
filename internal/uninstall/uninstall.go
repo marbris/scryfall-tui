@@ -5,8 +5,7 @@
 // since nothing in them is anyone's work. Settings and decks are asked about
 // one at a time.
 //
-// On Linux each group has its own directory. On macOS and Windows the
-// settings, the decks and the state share one, so nothing here removes a
+// On Linux each group has its own directory. On macOS the settings, the decks and the state share one, so nothing here removes a
 // directory by name alone: Sweep removes everything in it but what is kept,
 // and the directory itself only once that leaves it empty.
 package uninstall
@@ -16,7 +15,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"ttr/internal/config"
@@ -150,21 +148,17 @@ func samePath(a, b string) bool { return filepath.Clean(a) == filepath.Clean(b) 
 // home directory: every directory paths hands out is named ttr.
 func ours(dir string) bool { return filepath.Base(filepath.Clean(dir)) == "ttr" }
 
-// RemoveProgram deletes the binary. Windows won't delete a program that is
-// running, but will rename it: it is moved aside, and a cmd started now
-// deletes it once ttr has exited.
+// RemoveProgram deletes the binary. A running program can be deleted on
+// Linux and macOS: it keeps the file it started from until it exits.
 func RemoveProgram(exe string) error {
-	if runtime.GOOS != "windows" {
-		if err := os.Remove(exe); err != nil && !os.IsNotExist(err) {
-			if os.IsPermission(err) {
-				return fmt.Errorf("couldn't remove %s: you don't have permission. If a package manager "+
-					"installed it, remove it with that; otherwise `sudo rm %s`", exe, exe)
-			}
-			return err
+	if err := os.Remove(exe); err != nil && !os.IsNotExist(err) {
+		if os.IsPermission(err) {
+			return fmt.Errorf("couldn't remove %s: you don't have permission. If a package manager "+
+				"installed it, remove it with that; otherwise `sudo rm %s`", exe, exe)
 		}
-		return nil
+		return err
 	}
-	return launcher.MoveAside(exe)
+	return nil
 }
 
 // Size is how much room the paths take, walking directories.

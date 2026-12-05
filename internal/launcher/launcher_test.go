@@ -103,9 +103,6 @@ func TestExecQuoting(t *testing.T) {
 	if got := shellQuote("/Users/o'brien/ttr"); got != `'/Users/o'\''brien/ttr'` {
 		t.Errorf("shellQuote = %s", got)
 	}
-	if got := psQuote(`C:\Users\o'brien\ttr.exe`); got != `'C:\Users\o''brien\ttr.exe'` {
-		t.Errorf("psQuote = %s", got)
-	}
 }
 
 func TestTheMacScriptOpensTerminal(t *testing.T) {

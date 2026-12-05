@@ -16,8 +16,7 @@ import (
 // by pasting.
 
 // copyText puts text on the system clipboard: through the system's own
-// tool where there is one (pbcopy on macOS, wl-copy or xclip on Linux, the
-// clipboard API on Windows), and otherwise by asking the terminal with
+// tool where there is one (pbcopy on macOS, wl-copy or xclip on Linux), and otherwise by asking the terminal with
 // OSC 52, which reaches the clipboard over ssh too. A variable, so tests
 // don't touch the real clipboard.
 var copyText = func(text string) error {

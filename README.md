@@ -5,7 +5,7 @@
 **Build Magic: The Gathering decks in the terminal.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Platform: Linux · macOS · Windows](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-blue)
+![Platform: Linux · macOS](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-blue)
 ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 
 ![A Scryfall search, the deck being built, and the card info panel side by side](screenshots/hero.png)
@@ -448,7 +448,8 @@ Download the file for your machine from the [latest release](https://github.com/
 | Linux (ARM64) | `ttr-linux-arm64` |
 | macOS (Apple Silicon) | `ttr-darwin-arm64` |
 | macOS (Intel) | `ttr-darwin-amd64` |
-| Windows (x86-64) | `ttr-windows-amd64.exe` |
+
+There is no Windows build.
 
 Linux:
 
@@ -465,8 +466,6 @@ xattr -d com.apple.quarantine ttr-darwin-arm64   # removes the "unidentified dev
 mv ttr-darwin-arm64 /usr/local/bin/ttr
 ```
 
-Windows: rename `ttr-windows-amd64.exe` to `ttr.exe` and put it somewhere on your `PATH`.
-
 After that, `ttr upgrade` fetches the newest release, checks it against the release's
 `SHA256SUMS`, and puts it in place of the `ttr` you ran. Use `sudo ttr upgrade` if that's in a
 directory like `/usr/local/bin`. On macOS the `xattr` step is only needed the first time.
@@ -475,8 +474,8 @@ directory like `/usr/local/bin`. On macOS the `xattr` step is only needed the fi
 
 The first time it runs, `ttr` puts Tutor in your desktop's application launcher, so you can start it
 like any other program. It opens a terminal running `ttr`. On Linux that's a `.desktop` file in
-`~/.local/share/applications`, on macOS `Tutor.app` in `~/Applications` (opened in Terminal), and on
-Windows a shortcut in the Start menu. It has no icon yet. `ttr launcher remove` takes it out, and it
+`~/.local/share/applications`, and on macOS `Tutor.app` in `~/Applications` (opened in Terminal).
+It has no icon yet. `ttr launcher remove` takes it out, and it
 stays out. `ttr launcher` puts it back.
 
 ### From source
@@ -659,12 +658,12 @@ Settings files may have `//` comments.
 
 ## Where your files live
 
-| | Holds | Linux | macOS | Windows |
-| --- | --- | --- | --- | --- |
-| **Data** | your lists (back this up) | `~/.local/share/ttr` | `~/Library/Application Support/ttr` | `%AppData%\ttr` |
-| **Config** | settings, keys, themes | `~/.config/ttr` | `~/Library/Application Support/ttr` | `%AppData%\ttr` |
-| **State** | session, search history | `~/.local/state/ttr` | `~/Library/Application Support/ttr` | `%AppData%\ttr` |
-| **Cache** | downloaded card data, pictures, rules | `~/.cache/ttr` | `~/Library/Caches/ttr` | `%LocalAppData%\ttr` |
+| | Holds | Linux | macOS |
+| --- | --- | --- | --- |
+| **Data** | your lists (back this up) | `~/.local/share/ttr` | `~/Library/Application Support/ttr` |
+| **Config** | settings, keys, themes | `~/.config/ttr` | `~/Library/Application Support/ttr` |
+| **State** | session, search history | `~/.local/state/ttr` | `~/Library/Application Support/ttr` |
+| **Cache** | downloaded card data, pictures, rules | `~/.cache/ttr` | `~/Library/Caches/ttr` |
 
 `TTR_DECKS_DIR` keeps your lists somewhere else. Tutor used to be called scry; files from then are
 moved to these directories on the first run.

@@ -13,7 +13,7 @@ import (
 )
 
 // sandbox points every directory into a fresh temporary one. shared puts
-// config, data and state in one directory, the way macOS and Windows have it.
+// config, data and state in one directory, the way macOS has it.
 func sandbox(t *testing.T, shared bool) string {
 	t.Helper()
 	root := t.TempDir()

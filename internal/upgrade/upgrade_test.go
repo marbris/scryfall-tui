@@ -33,7 +33,7 @@ func TestNewer(t *testing.T) {
 
 func TestAssetName(t *testing.T) {
 	for goos, want := range map[string]string{
-		"linux": "ttr-linux-amd64", "darwin": "ttr-darwin-amd64", "windows": "ttr-windows-amd64.exe",
+		"linux": "ttr-linux-amd64", "darwin": "ttr-darwin-amd64",
 	} {
 		if got := AssetName(goos, "amd64"); got != want {
 			t.Errorf("%s: %q, want %q", goos, got, want)
@@ -131,7 +131,7 @@ func TestADownloadThatDoesntMatchIsRefused(t *testing.T) {
 }
 
 func TestReplaceSaysToUseSudo(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+	if os.Getuid() == 0 {
 		t.Skip("needs a directory this user can't write")
 	}
 	dir := t.TempDir()

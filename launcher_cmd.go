@@ -17,8 +17,7 @@ const launcherUsage = `Usage:
 The launcher opens a terminal running ttr. The first run puts it there; one
 you remove stays removed.
   Linux:   a .desktop file in ~/.local/share/applications
-  macOS:   Tutor.app in ~/Applications
-  Windows: a Tutor shortcut in the Start menu`
+  macOS:   Tutor.app in ~/Applications`
 
 func runLauncher(args []string) {
 	switch {

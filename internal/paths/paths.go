@@ -47,7 +47,7 @@ func configDir(name string) string {
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
 		return filepath.Join(dir, name)
 	}
-	// Handles macOS (~/Library/Application Support) and Windows (%AppData%).
+	// Handles macOS (~/Library/Application Support).
 	if dir, err := os.UserConfigDir(); err == nil {
 		return filepath.Join(dir, name)
 	}
@@ -61,7 +61,7 @@ func dataDir(name string) string {
 	if unixish() {
 		return filepath.Join(home(), ".local", "share", name)
 	}
-	// macOS and Windows draw no line between config and data; the platform
+	// macOS draws no line between config and data; the platform
 	// convention is that application support holds both.
 	return configDir(name)
 }
@@ -80,7 +80,7 @@ func cacheDir(name string) string {
 	if dir := os.Getenv("XDG_CACHE_HOME"); dir != "" {
 		return filepath.Join(dir, name)
 	}
-	// Handles macOS (~/Library/Caches) and Windows (%LocalAppData%).
+	// Handles macOS (~/Library/Caches).
 	if dir, err := os.UserCacheDir(); err == nil {
 		return filepath.Join(dir, name)
 	}

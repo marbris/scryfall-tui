@@ -5,7 +5,7 @@ LDFLAGS=-ldflags "-X main.version=$(VERSION)"
 build:
 	go build $(LDFLAGS) -o $(APP) .
 
-all: linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64
+all: linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 
 linux-amd64:
 	GOOS=linux GOARCH=amd64 go build $(LDFLAGS) -o dist/$(APP)-linux-amd64 .
@@ -19,9 +19,6 @@ darwin-amd64:
 darwin-arm64:
 	GOOS=darwin GOARCH=arm64 go build $(LDFLAGS) -o dist/$(APP)-darwin-arm64 .
 
-windows-amd64:
-	GOOS=windows GOARCH=amd64 go build $(LDFLAGS) -o dist/$(APP)-windows-amd64.exe .
-
 clean:
 	rm -rf dist/ $(APP)
 
@@ -34,4 +31,4 @@ check:
 	go test -shuffle=on ./...
 	$(MAKE) build
 
-.PHONY: build all clean check linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64
+.PHONY: build all clean check linux-amd64 linux-arm64 darwin-amd64 darwin-arm64

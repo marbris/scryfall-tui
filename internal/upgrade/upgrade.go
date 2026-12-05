@@ -5,8 +5,8 @@
 // and macOS the rename is atomic and the running program keeps the file it
 // started from; on macOS a new file, rather than one rewritten in place, is
 // also what the code-signature check expects, and a file ttr downloads
-// itself carries no quarantine flag. Windows won't let a running program be
-// replaced, but will let it be renamed, so it is moved aside first.
+// itself carries no quarantine flag. Windows isn't supported (dropped
+// 2026-12), and there is no build for it.
 package upgrade
 
 import (
@@ -18,12 +18,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 
 	"ttr/internal/fetch"
-	"ttr/internal/launcher"
 )
 
 // LatestURL is GitHub's answer to "what is the newest release". A variable,
@@ -100,11 +98,7 @@ func parse(v string) ([3]int, bool) {
 
 // AssetName is the release file built for a platform.
 func AssetName(goos, goarch string) string {
-	name := "ttr-" + goos + "-" + goarch
-	if goos == "windows" {
-		name += ".exe"
-	}
-	return name
+	return "ttr-" + goos + "-" + goarch
 }
 
 // Find is the release's file for this machine, and its checksums.
@@ -118,7 +112,7 @@ func (r Release) Find(goos, goarch string) (bin, sums Asset, err error) {
 		case "SHA256SUMS":
 			sums = a
 		default:
-			have = append(have, strings.TrimPrefix(strings.TrimSuffix(a.FileName, ".exe"), "ttr-"))
+			have = append(have, strings.TrimPrefix(a.FileName, "ttr-"))
 		}
 	}
 	if bin.URL == "" {
@@ -210,11 +204,6 @@ func Replace(exe string, body []byte) error {
 		return err
 	}
 
-	if runtime.GOOS == "windows" {
-		if err := launcher.MoveAside(exe); err != nil {
-			return err
-		}
-	}
 	if err := os.Rename(tmp.Name(), exe); err != nil {
 		if os.IsPermission(err) {
 			return fmt.Errorf("can't replace %s — run `sudo ttr upgrade`", exe)
