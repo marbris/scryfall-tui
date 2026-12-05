@@ -162,6 +162,10 @@ func (m Model) saveSession() {
 		case *fishView:
 			ps.Kind = "goldfish"
 			ps.Query = v.name
+			ps.Sort1, ps.Desc1 = v.sort1.String(), v.desc1
+			if v.sort2 != sortArrival {
+				ps.Sort2, ps.Desc2 = v.sort2.String(), v.desc2
+			}
 			if v.counted != nil {
 				ps.Stats = saveClauses(v.counted.statFilter)
 			}
@@ -286,7 +290,8 @@ func (m *Model) restore() tea.Cmd {
 				games[at] = g
 				gameOrder = append(gameOrder, at)
 			}
-			g.targets = append(g.targets, fishTarget{panel: p.id, stats: ps.Stats})
+			g.targets = append(g.targets, fishTarget{panel: p.id, stats: ps.Stats,
+				sort1: ps.Sort1, desc1: ps.Desc1, sort2: ps.Sort2, desc2: ps.Desc2})
 
 		case "rules":
 			p := m.ws.open(KindRules)

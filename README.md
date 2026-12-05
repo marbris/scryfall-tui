@@ -571,7 +571,8 @@ battlefield is gone.
 zone, as they stand after each move. Narrowing by a category (`ctrl+a`, `ctrl+o`, `ctrl+n`) shows
 only those cards in the game; `b` or `esc` shows them all again. `space n` opens a second view of
 the same game, with its own cursor and narrowing (one for the battlefield's creatures, say).
-`gx` and `gv` work on the game's card as on any list.
+`gx` and `gv` work on the game's card as on any list. The zones sort like a list (`.` and `,`, the header names the sorts); the
+library keeps its order.
 
 ## Keys
 
@@ -654,6 +655,7 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `v` | pick the card; `enter`, `t`, `m`, `+`, `-` and `w` then act on the picks |
 | `a` | attach the picks under the card; on an attached card, take it off |
 | `i` | make a token (`tab` completes its name; `3 Treasure` makes three) |
+| `.` `>` `,` `<` | sort each zone (not the library), as in a list; `alt+.` `alt+,` reverse |
 | `s` | statistics of the cards outside the library |
 | `space n` | a second view of the same game |
 | `u` | undo |

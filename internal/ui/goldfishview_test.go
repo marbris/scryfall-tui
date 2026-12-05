@@ -205,3 +205,59 @@ func TestTheGamesKeysComeBeforeTheStatistics(t *testing.T) {
 		t.Error("the statistics closed")
 	}
 }
+
+func TestTheGameIsSortedAndTheHeaderSaysHow(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	resolveFish = func([]deck.Entry) ([]deck.Card, error) { return nil, nil }
+	t.Cleanup(func() { resolveFish = deck.Resolve })
+	m := goldfished(t)
+	v := m.focusedFish()
+	if !strings.Contains(stripANSI(m.View()), "as played ↑") {
+		t.Errorf("the header doesn't name the order:\n%s", stripANSI(m.View()))
+	}
+	libraryBefore := append([]int(nil), v.game.Cards(goldfish.Library)...)
+	bolt := cursorOn(t, m, "Lightning Bolt", goldfish.Hand)
+	m = drive(m, ".") // mana value
+	if v.sort1 != sortMana {
+		t.Fatalf("sorted by %v", v.sort1)
+	}
+	if id, _ := v.current(); id != bolt {
+		t.Error("the cursor left its card when the game was sorted")
+	}
+	// The hand by mana value: the lands (0) first, then the one-drops.
+	last := -1.0
+	for _, id := range v.shown(goldfish.Hand) {
+		cmc := v.game.Card(id).Card.Card.CMC
+		if cmc < last {
+			t.Errorf("the hand isn't by mana value: %v after %v", cmc, last)
+		}
+		last = cmc
+	}
+	if hand := v.shown(goldfish.Hand); v.game.Card(hand[0]).Card.Card.Name != "Forest" && v.game.Card(hand[len(hand)-1]).Card.Card.CMC != 1 {
+		t.Error("the lands aren't first by mana value")
+	}
+	m = drive(m, "alt+.")
+	if !v.desc1 || !strings.Contains(stripANSI(m.View()), "mana value ↓") {
+		t.Errorf("alt+. didn't turn the order round:\n%s", stripANSI(m.View()))
+	}
+	m = drive(m, ",")
+	if v.sort2 == sortArrival {
+		t.Error(", set no second order")
+	}
+	for i, id := range v.game.Cards(goldfish.Library) {
+		if libraryBefore[i] != id {
+			t.Fatal("sorting the game reordered the library")
+		}
+	}
+	m = drive(m, "?")
+	if view := stripANSI(m.View()); !strings.Contains(view, "sort 1 & 2") || !strings.Contains(view, "flip sort 1/2") {
+		t.Errorf("the sorts aren't offered:\n%s", view)
+	}
+	// Kept.
+	m.saveSession()
+	back := sized(170, 50)
+	back = settle(back, back.restore())
+	if bv := back.focusedFish(); bv == nil || bv.sort1 != sortMana || !bv.desc1 || bv.sort2 != v.sort2 {
+		t.Errorf("the sorts didn't come back: %+v", bv)
+	}
+}

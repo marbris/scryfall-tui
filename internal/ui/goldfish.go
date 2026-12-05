@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math/rand/v2"
+	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -59,6 +60,70 @@ type fishView struct {
 	// at. Built when the statistics first ask.
 	counted   *cardList
 	countedAt int
+	// sort1 and sort2 sort each zone, as a list's two sorts do (. and ,),
+	// and desc1 and desc2 turn them round. Arrival is the order the cards
+	// came into the zone. The library is never sorted: its order is the game.
+	sort1, sort2 cardSort
+	desc1, desc2 bool
+}
+
+// fishArrival is what the header calls a game's arrival order.
+const fishArrival = "as played"
+
+// sorted is ids in the game's sort.
+func (v *fishView) sorted(ids []int) []int {
+	if v.sort1 == sortArrival {
+		if !v.desc1 {
+			return ids
+		}
+		out := make([]int, len(ids))
+		for i, id := range ids {
+			out[len(ids)-1-i] = id
+		}
+		return out
+	}
+	out := append([]int(nil), ids...)
+	less := lessFor(sortSpec{first: v.sort1, then: v.sort2, desc1: v.desc1, desc2: v.desc2})
+	g := v.game
+	sort.SliceStable(out, func(i, j int) bool { return less(g.Card(out[i]).Card, g.Card(out[j]).Card) })
+	return out
+}
+
+// fishNext is the next sort in the cycle, past the inclusion order: where
+// else a card is on screen sorts nothing in a game.
+func fishNext(s cardSort, delta int) cardSort {
+	s = s.next(delta)
+	if s == sortInclusion {
+		s = s.next(delta)
+	}
+	return s
+}
+
+// resort changes the sorts with f, keeping the cursor on its card.
+func (v *fishView) resort(f func()) {
+	id, had := v.current()
+	f()
+	if had {
+		for i, other := range v.order() {
+			if other == id {
+				v.at = i
+			}
+		}
+	}
+}
+
+// orderNames is the sorts as the header shows them, the second first, as
+// on a list: it colours the names on the left, the first fills the column.
+func (v *fishView) orderNames() []string {
+	var out []string
+	if v.sort2 != sortArrival {
+		out = append(out, v.sort2.String()+dirArrow(v.desc2))
+	}
+	name := v.sort1.String()
+	if v.sort1 == sortArrival {
+		name = fishArrival
+	}
+	return append(out, name+dirArrow(v.desc1))
 }
 
 // statList is the cards the statistics count: everything outside the
@@ -155,7 +220,7 @@ func (v *fishView) shown(z goldfish.Zone) []int {
 			}
 		}
 		var out []int
-		for _, id := range append(rest, lands...) {
+		for _, id := range append(v.sorted(rest), v.sorted(lands)...) {
 			var under []int
 			for _, a := range g.Attached(id) {
 				if v.matches(a) {
@@ -171,7 +236,7 @@ func (v *fishView) shown(z goldfish.Zone) []int {
 		return out
 	}
 	var out []int
-	for _, id := range ids {
+	for _, id := range v.sorted(ids) {
 		if v.matches(id) {
 			out = append(out, id)
 		}
@@ -293,15 +358,29 @@ func (v *fishView) heading(z goldfish.Zone) []string {
 func (v *fishView) title() string { return "goldfish: " + v.name }
 
 func (v *fishView) subtitle() string {
+	var parts []string
+	for _, row := range v.headerRows() {
+		parts = append(parts, row...)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// headerRows is the header under the game's name, a row per kind of fact
+// as a list's is: the game, its sorts, what narrows it.
+func (v *fishView) headerRows() [][]string {
 	g := v.game
-	out := "turn " + itoa(g.Turn)
+	game := []string{"turn " + itoa(g.Turn)}
 	if g.Mulligans > 0 {
-		out += " · mulligans " + itoa(g.Mulligans)
+		game = append(game, "mulligans "+itoa(g.Mulligans))
+	}
+	var narrow []string
+	if n := len(v.picks); n > 0 {
+		narrow = append(narrow, itoa(n)+" picked")
 	}
 	if v.counted != nil && len(v.counted.statFilter) > 0 {
-		out += " · [" + v.counted.statFilter.String() + "]"
+		narrow = append(narrow, "["+v.counted.statFilter.String()+"]")
 	}
-	return out
+	return [][]string{game, v.orderNames(), narrow}
 }
 
 func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
@@ -329,7 +408,7 @@ func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
 		}
 		for _, id := range ids {
 			c := v.game.Card(id)
-			st := rowState{cursor: focused && n == v.at, selected: v.picks[id]}
+			st := rowState{cursor: focused && n == v.at, selected: v.picks[id], then: v.sort2}
 			if c.Tapped {
 				st.glyph, st.glyphCol = "T", theme.Highlight
 			}
@@ -341,7 +420,7 @@ func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
 			if c.AttachedTo >= 0 {
 				indent = "  "
 			}
-			out = append(out, indent+renderRowCol(c.Card, sortMana, st, width-len(indent), 0))
+			out = append(out, indent+renderRowCol(c.Card, v.sort1, st, width-len(indent), 0))
 			// Counters and a note go on a line of their own under the card,
 			// wrapped, so a narrow panel still shows all of them.
 			if marks := fishMarks(c); marks != "" {
@@ -401,6 +480,29 @@ func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 		return true, nil
 	case keymap.ListBottom:
 		v.at = maxInt(n-1, 0)
+		return true, nil
+	}
+
+	switch keymap.Lookup(keymap.Cards, k) {
+	case keymap.CardsSort1Next, keymap.CardsSort1Prev:
+		delta := 1
+		if keymap.Lookup(keymap.Cards, k) == keymap.CardsSort1Prev {
+			delta = -1
+		}
+		v.resort(func() { v.sort1 = fishNext(v.sort1, delta); v.desc1 = v.sort1.descending() })
+		return true, nil
+	case keymap.CardsSort2Next, keymap.CardsSort2Prev:
+		delta := 1
+		if keymap.Lookup(keymap.Cards, k) == keymap.CardsSort2Prev {
+			delta = -1
+		}
+		v.resort(func() { v.sort2 = fishNext(v.sort2, delta); v.desc2 = v.sort2.descending() })
+		return true, nil
+	case keymap.CardsSort1Dir:
+		v.resort(func() { v.desc1 = !v.desc1 })
+		return true, nil
+	case keymap.CardsSort2Dir:
+		v.resort(func() { v.desc2 = !v.desc2 })
 		return true, nil
 	}
 
@@ -619,7 +721,11 @@ func (v *fishView) keys() []hintGroup {
 	game = append(game, gk("start over", keymap.GoldfishRestart))
 	// The information panel's keys are infoKeys', as for a list of cards.
 	return []hintGroup{
-		{"navigation", nil},
+		{"navigation", [][2]string{
+			hint("sort 1 & 2", keymap.Cards, keymap.CardsSort1Next, keymap.CardsSort1Prev,
+				keymap.CardsSort2Next, keymap.CardsSort2Prev),
+			hint("flip sort 1/2", keymap.Cards, keymap.CardsSort1Dir, keymap.CardsSort2Dir),
+		}},
 		{"card", card},
 		{"game", game},
 	}
@@ -743,8 +849,10 @@ type fishLoadedMsg struct {
 // fishTarget is a panel waiting for a kept game, and its statistics
 // narrowing.
 type fishTarget struct {
-	panel int
-	stats []savedClause
+	panel        int
+	stats        []savedClause
+	sort1, sort2 string
+	desc1, desc2 bool
 }
 
 // loadFish finds a kept game's cards, off the main loop: the way a deck's
@@ -788,6 +896,12 @@ func (m Model) handleFishLoaded(msg fishLoadedMsg) (tea.Model, tea.Cmd) {
 			continue
 		}
 		v := &fishView{game: msg.game, name: msg.name, rules: m.rules}
+		if s, ok := parseCardSort(t.sort1); ok {
+			v.sort1, v.desc1 = s, t.desc1
+		}
+		if s, ok := parseCardSort(t.sort2); ok {
+			v.sort2, v.desc2 = s, t.desc2
+		}
 		if e := restoreClauses(t.stats); len(e) > 0 {
 			v.statList().statFilter = e
 			v.counted.refresh()

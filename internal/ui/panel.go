@@ -427,6 +427,9 @@ func (p *panel) headerRows() [][]string {
 		}
 		return l.headerRows(order)
 	}
+	if v, ok := p.top().(interface{ headerRows() [][]string }); ok {
+		return v.headerRows()
+	}
 	if v := p.top(); v != nil {
 		if sub := v.subtitle(); sub != "" {
 			return [][]string{{sub}}
