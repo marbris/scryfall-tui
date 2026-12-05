@@ -772,10 +772,10 @@ func renderFolderRow(e deckEntry, indent string, width int, under bool) string {
 }
 
 // renderCtagRow draws a computed tag as its row in the statistics reads, in
-// Tagger's colour: ctag:real ramp, or otag:ramp. In a filtered list, where
+// the same colour: ctag:real ramp, or otag:ramp in Tagger's. In a filtered list, where
 // the folder is gone, the folder's name stands beside it as a deck's does.
 func renderCtagRow(e deckEntry, indent string, width int, under bool) string {
-	style := lipgloss.NewStyle().Foreground(theme.Info)
+	style := lipgloss.NewStyle().Foreground(ctagColour(e.slug))
 	if under {
 		style = style.Foreground(theme.SelectionFg).Bold(true)
 	}

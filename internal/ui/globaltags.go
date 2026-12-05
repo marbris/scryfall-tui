@@ -48,7 +48,7 @@ type tagIndex struct {
 	// after every edit, so a file is read again only once it has changed.
 	read map[string]readList
 	// ctags is the computed tags (ctags.go): filters kept under a name,
-	// rows of the Tags group in Tagger's colour. They aren't lent to the
+	// rows of the Tags group in a colour of their own. They aren't lent to the
 	// cards: each card is matched against them as it's drawn or counted.
 	ctags []*computedTag
 }

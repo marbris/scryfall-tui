@@ -123,6 +123,9 @@ var (
 	Error     lipgloss.Color
 	Info      lipgloss.Color
 	Special   lipgloss.Color
+	// ComputedTag is a filter kept as a tag, apart from your tags (highlight)
+	// and Scryfall Tagger's (info).
+	ComputedTag lipgloss.Color
 
 	// Picking things out
 	SelectionBg lipgloss.Color
@@ -167,7 +170,7 @@ var roleVars = map[string]*lipgloss.Color{
 	"text": &Text, "textBright": &TextBright, "textDim": &TextDim, "textMuted": &TextMuted,
 
 	"accent": &Accent, "highlight": &Highlight, "success": &Success,
-	"error": &Error, "info": &Info, "special": &Special,
+	"error": &Error, "info": &Info, "special": &Special, "computedTag": &ComputedTag,
 
 	"selectionBg": &SelectionBg, "selectionFg": &SelectionFg,
 	"marked": &Marked, "member": &Member, "memberOther": &MemberOther,
@@ -187,7 +190,7 @@ var roleVars = map[string]*lipgloss.Color{
 var roleGroups = []group{
 	{"Surfaces", []string{"surface", "surfaceAlt", "border", "borderFocus", "borderEditing"}},
 	{"Text", []string{"text", "textBright", "textDim", "textMuted"}},
-	{"Meaning", []string{"accent", "highlight", "success", "error", "info", "special"}},
+	{"Meaning", []string{"accent", "highlight", "success", "error", "info", "special", "computedTag"}},
 	{"Picking things out", []string{"selectionBg", "selectionFg", "marked", "member", "memberOther"}},
 	{"Mana", []string{"manaW", "manaU", "manaB", "manaR", "manaG", "manaC", "manaMulti"}},
 	{"Rarity", []string{"rarityCommon", "rarityUncommon", "rarityRare", "rarityMythic", "raritySpecial"}},
@@ -206,7 +209,7 @@ var defaultRoles = map[string]string{
 	"text": "fg", "textBright": "fgBright", "textDim": "fgDim", "textMuted": "fgMuted",
 
 	"accent": "orange", "highlight": "yellow", "success": "green",
-	"error": "red", "info": "blue", "special": "purple",
+	"error": "red", "info": "blue", "special": "purple", "computedTag": "purple",
 
 	"selectionBg": "bgSel", "selectionFg": "fgBright",
 	"marked": "yellow", "member": "aqua", "memberOther": "fgMuted",

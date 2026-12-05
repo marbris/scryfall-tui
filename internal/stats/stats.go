@@ -408,7 +408,7 @@ func OtagLabel(r Row) (string, bool) {
 }
 
 // A computed tag is a filter kept under a name (T f on a list with a
-// filter): it sits among the tags in Tagger's colour, as the otags do, and
+// filter): it sits among the tags in a colour of its own, and
 // a card has it while the filter would keep the card. What the filter is
 // lives with the caller, which hands each row its test; the paths start
 // ctag:, apart from your tags' and the otags'.
@@ -424,7 +424,7 @@ type Computed struct {
 // CtagRow is the row in the Tags group for a computed tag.
 func CtagRow(name string, match func(deck.Card) bool) Row {
 	return Row{Group: "Tags", Label: name, Path: ctagPathPrefix + name, Name: ctagPathPrefix + name,
-		Color: theme.Info, Match: match}
+		Color: theme.ComputedTag, Match: match}
 }
 
 // CtagName is the computed tag a row in the Tags group stands for.

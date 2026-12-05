@@ -20,7 +20,7 @@ import (
 // T f on a list with a filter asks for a name and keeps the filter —
 // the / text and the statistics categories both — as a tag: "real ramp"
 // for /otag:ramp -o:treasure · [Mana Value 0 ∨ 1 ∨ 2]. It sits among the
-// tags in Tagger's colour, in every list, and a card has it while the filter
+// tags in a colour of its own (theme.ComputedTag), in every list, and a card has it while the filter
 // would keep the card there. Nothing is written into the decks: it is worked
 // out from the card each time, so it follows edits, borrowed tags and new
 // Tagger data as they come.
@@ -269,6 +269,32 @@ func cardCtags(c deck.Card) []string {
 	return out
 }
 
+// splitCtags parts computed tags by name into the Tagger tags shown with
+// the tags, drawn in Tagger's colour, and the rest, drawn in their own.
+func splitCtags(names []string) (otags, computed []string) {
+	for _, n := range names {
+		if t := globalTags.ctag(n); t != nil {
+			if _, ok := t.otag(); ok {
+				otags = append(otags, n)
+				continue
+			}
+		}
+		computed = append(computed, n)
+	}
+	return otags, computed
+}
+
+// ctagColour is the colour a computed tag is drawn in: Tagger's for a
+// Tagger tag shown with the tags, its own for the rest.
+func ctagColour(name string) lipgloss.Color {
+	if t := globalTags.ctag(name); t != nil {
+		if _, ok := t.otag(); ok {
+			return theme.Info
+		}
+	}
+	return theme.ComputedTag
+}
+
 // ── Keeping a filter ────────────────────────────────────────────
 
 // filterOf is a list's filter, as a computed tag would keep it, or false
@@ -386,7 +412,7 @@ func ctagInfo(name string, width int) []string {
 		out = append(out, wrapStyled("cards Tagger tags "+label, width, dim)...)
 	} else {
 		out = append(out, wrapStyled("computed tag: a card has it while this filter keeps it", width, dim)...)
-		out = append(out, wrapStyled(t.definition(), width, lipgloss.NewStyle().Foreground(theme.Info))...)
+		out = append(out, wrapStyled(t.definition(), width, lipgloss.NewStyle().Foreground(theme.ComputedTag))...)
 	}
 	if t.loops {
 		out = append(out, wrapStyled("matches nothing: its filter uses its own name", width, lipgloss.NewStyle().Foreground(theme.Error))...)

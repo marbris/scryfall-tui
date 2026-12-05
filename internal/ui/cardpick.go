@@ -42,7 +42,8 @@ func pickRows(c deck.Card) []stats.Row {
 	for _, tag := range c.Borrowed {
 		add(stats.NamedTagRow(tag))
 	}
-	for _, label := range cardCtags(c) {
+	otags, ctags := splitCtags(cardCtags(c))
+	for _, label := range append(otags, ctags...) {
 		add(globalTags.rowOf(label))
 	}
 	for _, label := range tagger.Current().Of(c.Card.OracleID) {

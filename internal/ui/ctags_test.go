@@ -58,8 +58,11 @@ func TestTFKeepsTheSlashFilterAsATagAmongTheTags(t *testing.T) {
 	// It counts in the Tags group of the whole list, filter or not.
 	m = drive(m, "b", "s")
 	r, ok := findRow(m.statGroups(), "Tags", "real dorks")
-	if !ok || r.Count != 3 || r.Path != "ctag:real dorks" || r.Color != theme.Info {
-		t.Fatalf("the Tags row is %+v (found %v), want 3 creatures in Tagger's colour", r, ok)
+	if !ok || r.Count != 3 || r.Path != "ctag:real dorks" || r.Color != theme.ComputedTag {
+		t.Fatalf("the Tags row is %+v (found %v), want 3 creatures in the computed tags' colour", r, ok)
+	}
+	if theme.ComputedTag == theme.Info || theme.ComputedTag == theme.Highlight || theme.ComputedTag == theme.MemberOther {
+		t.Error("computed tags share a colour with the other tags")
 	}
 	// And it filters like any tag.
 	m = unfold(m)
@@ -499,5 +502,22 @@ func TestKeepingRefusesALoopThroughCtag(t *testing.T) {
 	}
 	if info := stripANSI(strings.Join(ctagInfo("a", 60), " ")); !strings.Contains(info, "uses its own name") {
 		t.Errorf("the loop isn't said: %s", info)
+	}
+}
+
+func TestComputedTagsAreDrawnApartFromTaggersAndYours(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	globalTags.keep(&computedTag{Name: "dorks", Query: "t:creature"})
+	globalTags.keep(&computedTag{Name: "removal", Query: otagQuery("removal")})
+	otags, ctags := splitCtags([]string{"dorks", "removal"})
+	if len(otags) != 1 || otags[0] != "removal" || len(ctags) != 1 || ctags[0] != "dorks" {
+		t.Fatalf("split into %v and %v", otags, ctags)
+	}
+	if ctagColour("dorks") != theme.ComputedTag || ctagColour("removal") != theme.Info {
+		t.Error("the decks panel's rows aren't in the statistics' colours")
+	}
+	if globalTags.rowOf("dorks").Color != theme.ComputedTag || globalTags.rowOf("removal").Color != theme.Info {
+		t.Error("the rows' colours differ")
 	}
 }
