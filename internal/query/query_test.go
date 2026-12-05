@@ -3,6 +3,7 @@ package query
 import (
 	"testing"
 
+	"ttr/internal/cardstore"
 	"ttr/internal/deck"
 	"ttr/internal/mtg"
 )
@@ -99,4 +100,47 @@ func keys(m map[string]bool) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+func TestCtagAsksTheUIAndASearchLeavesItOut(t *testing.T) {
+	old := Computed
+	t.Cleanup(func() { Computed = old })
+	var asked []string
+	Computed = func(name string, c deck.Card) bool {
+		asked = append(asked, name)
+		return name == "real ramp" && c.Card.Name == "Sol Ring"
+	}
+	all := cards()
+	q := Parse(`ctag:"Real Ramp" or t:instant`)
+	if got := q.Ctags(); len(got) != 1 || got[0] != "real ramp" {
+		t.Errorf("Ctags() = %v", got)
+	}
+	for name, want := range map[string]bool{"ring": true, "bolt": true, "elves": false} {
+		if q.Match(all[name]) != want {
+			t.Errorf("%s: match %v, want %v", name, !want, want)
+		}
+	}
+	if len(asked) == 0 || asked[0] != "real ramp" {
+		t.Errorf("asked about %v", asked)
+	}
+	if Parse("-ctag:\"real ramp\"").Match(all["ring"]) {
+		t.Error("-ctag: kept the card that has it")
+	}
+
+	// A search has no card in a list: it names ctag: as unread.
+	s := ParseSearch(`ctag:"real ramp" t:artifact`)
+	if u := s.Unknown(); len(u) != 1 || u[0] != "ctag:real ramp" {
+		t.Errorf("a search's unknown words are %v", u)
+	}
+	f := all["ring"]
+	facts := cardstore.Of(f.Card, f.AllTags())
+	if !s.MatchFacts(&facts) {
+		t.Error("the search didn't leave ctag: out")
+	}
+
+	// With no ui to ask, it matches nothing.
+	Computed = nil
+	if Parse("ctag:x").Match(all["ring"]) {
+		t.Error("ctag: matched with nothing to ask")
+	}
 }

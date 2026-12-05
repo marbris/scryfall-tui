@@ -31,6 +31,15 @@ import (
 // row's path, so a filter on it and F's picks read as they did before
 // computed tags.
 
+// ctag: in / is the same test as a computed tag's row. It looks the tag up
+// as it matches, as the row does.
+func init() {
+	query.Computed = func(name string, c deck.Card) bool {
+		t := globalTags.ctag(name)
+		return t != nil && t.match(c)
+	}
+}
+
 // computedTag is a filter kept under a name.
 type computedTag struct {
 	Name string `json:"name"`
@@ -93,9 +102,10 @@ func filterText(q string, e stats.Expr) string {
 	return strings.Join(parts, " · ")
 }
 
-// refs is the computed tags the filter uses, by name.
+// refs is the computed tags the filter uses, by name: its ctag: words and
+// its statistics rows.
 func (t *computedTag) refs() []string {
-	var out []string
+	out := slices.Clone(query.Parse(t.Query).Ctags())
 	for _, sc := range t.Stats {
 		if name, ok := stats.CtagPathName(sc.Path); ok && sc.Group == "Tags" {
 			out = append(out, name)
@@ -111,13 +121,13 @@ func (x *tagIndex) reaches(from []string, target string) bool {
 	for len(from) > 0 {
 		name := from[0]
 		from = from[1:]
-		if name == target {
+		if strings.EqualFold(name, target) {
 			return true
 		}
-		if seen[name] {
+		if seen[strings.ToLower(name)] {
 			continue
 		}
-		seen[name] = true
+		seen[strings.ToLower(name)] = true
 		if t := x.ctag(name); t != nil {
 			from = append(from, t.refs()...)
 		}
@@ -125,10 +135,11 @@ func (x *tagIndex) reaches(from []string, target string) bool {
 	return false
 }
 
-// ctag is the computed tag by name, or nil.
+// ctag is the computed tag by name, or nil. Case doesn't count: ctag: in /
+// reads names lowercased.
 func (x *tagIndex) ctag(name string) *computedTag {
 	for _, t := range x.ctags {
-		if t.Name == name {
+		if strings.EqualFold(t.Name, name) {
 			return t
 		}
 	}
@@ -150,7 +161,7 @@ func (x *tagIndex) keep(t *computedTag) bool {
 	t.compile()
 	x.gen++
 	for i, o := range x.ctags {
-		if o.Name == t.Name {
+		if strings.EqualFold(o.Name, t.Name) {
 			x.ctags[i] = t
 			return true
 		}
@@ -162,7 +173,7 @@ func (x *tagIndex) keep(t *computedTag) bool {
 // drop takes a computed tag out, and says whether it was there.
 func (x *tagIndex) drop(name string) bool {
 	for i, t := range x.ctags {
-		if t.Name == name {
+		if strings.EqualFold(t.Name, name) {
 			x.ctags = slices.Delete(slices.Clone(x.ctags), i, i+1)
 			x.gen++
 			return true

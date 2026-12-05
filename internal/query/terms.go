@@ -5,13 +5,20 @@ import (
 	"strings"
 
 	"ttr/internal/cardstore"
+	"ttr/internal/deck"
 	"ttr/internal/tagger"
 )
 
 // termFunc is a term that matches: a card in, yes or no out.
 type termFunc func(*cardstore.Facts) bool
 
-func (f termFunc) match(c *cardstore.Facts) bool { return f(c) }
+func (f termFunc) match(c *cardstore.Facts, _ *deck.Card) bool { return f(c) }
+
+// cardTerm is a term about the card in a list itself, which a search, with
+// no list, has none of.
+type cardTerm func(deck.Card) bool
+
+func (f cardTerm) match(_ *cardstore.Facts, c *deck.Card) bool { return c != nil && f(*c) }
 
 // term turns one word into what it matches. A keyword it knows, with a value
 // it can read, is that keyword; anything else is plain text. A word that
@@ -22,6 +29,14 @@ func (p *parser) term(w string) node {
 		return termFunc(func(c *cardstore.Facts) bool { return strings.EqualFold(c.Name, name) })
 	}
 	key, op, val, ok := splitTerm(w)
+	if ok && key == "ctag" && (op == opColon || op == opEq) && val != "" {
+		p.ctags = append(p.ctags, val)
+		if p.namesOnly {
+			p.unknown = append(p.unknown, key+op+val)
+			return nil
+		}
+		return cardTerm(func(c deck.Card) bool { return Computed != nil && Computed(val, c) })
+	}
 	if ok {
 		if n := keyword(key, op, val); n != nil {
 			return n

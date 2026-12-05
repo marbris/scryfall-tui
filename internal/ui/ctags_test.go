@@ -439,3 +439,65 @@ func TestTheDecksFilterFindsAComputedTag(t *testing.T) {
 		t.Errorf("the row reads %q", line)
 	}
 }
+
+func TestCtagInTheSlashFilterIsTheComputedTag(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = slashFilter(m, "t:creature")
+	m = keepAs(t, m, "Real Dorks")
+	m = drive(m, "b")
+
+	// Quoted for the space, in any case, as the tag's row counts.
+	m = slashFilter(m, `ctag:"real dorks"`)
+	l := m.ws.current().cardsView()
+	if l.count() != 3 {
+		t.Fatalf("ctag: left %d cards, want the 3 creatures", l.count())
+	}
+	m = drive(m, "b")
+	m = slashFilter(m, `-ctag:"real dorks"`)
+	if l.count() != len(l.all)-3 {
+		t.Errorf("-ctag: left %d of %d cards", l.count(), len(l.all))
+	}
+
+	// It follows the tag: kept again, the filter holding it changes with it.
+	globalTags.keep(&computedTag{Name: "real dorks", Query: "t:creature mv<=1"})
+	m.refreshLists()
+	if len(globalTags.ctags) != 1 {
+		t.Errorf("a name differing in case made a second tag: %d", len(globalTags.ctags))
+	}
+	if l.count() != len(l.all)-2 {
+		t.Errorf("after keeping it again -ctag: left %d of %d cards, want all but the 2 elves", l.count(), len(l.all))
+	}
+	// Taken out, it matches nothing.
+	m.dropCtag("real dorks")
+	if l.count() != len(l.all) {
+		t.Errorf("with the tag gone -ctag: left %d of %d cards", l.count(), len(l.all))
+	}
+}
+
+func TestKeepingRefusesALoopThroughCtag(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	globalTags.keep(&computedTag{Name: "a", Query: "ctag:b t:creature"})
+	m.keepFilter(&computedTag{Query: "ctag:A"}, "b")
+	if globalTags.ctag("b") != nil || !strings.Contains(m.notice, "uses b itself") {
+		t.Errorf("kept a loop; notice %q", m.notice)
+	}
+
+	// A hand-edited file with one matches nothing, and doesn't recurse.
+	globalTags = &tagIndex{ctags: []*computedTag{
+		{Name: "a", Query: "ctag:b"},
+		{Name: "b", Query: "ctag:a"},
+	}}
+	globalTags.compileCtags()
+	for _, c := range deckSample() {
+		if len(cardCtags(c)) != 0 {
+			t.Fatalf("%s has a looping tag", c.Card.Name)
+		}
+	}
+	if info := stripANSI(strings.Join(ctagInfo("a", 60), " ")); !strings.Contains(info, "uses its own name") {
+		t.Errorf("the loop isn't said: %s", info)
+	}
+}
