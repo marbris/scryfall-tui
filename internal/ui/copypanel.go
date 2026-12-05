@@ -71,8 +71,21 @@ func copyView(v view) view {
 		c := *v
 		c.all, c.rows = slices.Clone(v.all), slices.Clone(v.rows)
 		return &c
+	case *fishView:
+		// The same game, seen twice: a move in one is a move in both.
+		return v.copy()
 	}
 	return nil
+}
+
+// hasCard reports whether the panel's rows are cards, one under the
+// cursor: a list of cards, or a goldfish game.
+func (p *panel) hasCard() bool {
+	if p.cardsView() != nil {
+		return true
+	}
+	_, ok := p.top().(*fishView)
+	return ok
 }
 
 // copy is the list as it stands, sorted and narrowed the same, with nothing

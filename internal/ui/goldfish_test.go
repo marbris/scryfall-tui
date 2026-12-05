@@ -200,7 +200,7 @@ func TestAGamesKeysAreOfferedWhereTheyWork(t *testing.T) {
 			t.Errorf("%q not offered in the hand:\n%s", want, view)
 		}
 	}
-	for _, gone := range []string{"t tap", "U untap all", "u undo", "i search", "s stats", "stats", "/ filter"} {
+	for _, gone := range []string{"t tap", "U untap all", "u undo", "i search", "/ filter"} {
 		if strings.Contains(view, gone) {
 			t.Errorf("%q offered in the hand, where it does nothing:\n%s", gone, view)
 		}

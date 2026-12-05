@@ -243,7 +243,7 @@ func (m Model) panelHintGroups(p *panel) []hintGroup {
 
 	// s counts the list in front of you, so it sits under that list. While
 	// the statistics are up it closes them, and their column says so.
-	if p.cardsView() != nil {
+	if p.countedList() != nil || p.kind == KindGoldfish {
 		nav = append(nav, hint("stats", keymap.Global, keymap.GlobalStats))
 	}
 
@@ -373,6 +373,8 @@ func (m Model) focusNarrowed() bool {
 		return l.filter != "" || len(l.statFilter) > 0
 	}
 	switch v := p.top().(type) {
+	case *fishView:
+		return v.counted != nil && len(v.counted.statFilter) > 0
 	case *deckList:
 		return v.filter != ""
 	case *versionList:
@@ -499,7 +501,7 @@ func cardEditHints() [][2]string {
 // the two axes of moving through what the panel shows. The rules panel
 // declares its own, since what K and J read there is a rule, not a card.
 func (m Model) infoKeys(p *panel) [][2]string {
-	if p.cardsView() == nil {
+	if !p.hasCard() {
 		return nil
 	}
 	var keys [][2]string
@@ -522,12 +524,16 @@ func (m Model) infoKeys(p *panel) [][2]string {
 	if _, _, ok := m.pickable(); ok {
 		keys = append(keys, hint("filter by a tag of this card", keymap.Global, keymap.GlobalPick))
 	}
-	return append(keys,
+	keys = append(keys,
 		hint("half page", keymap.Global, keymap.GlobalInfoUp, keymap.GlobalInfoDown),
 		[2]string{gotoHint(keymap.GotoVersions), "card history"},
 		[2]string{gotoHint(keymap.GotoImage), printing},
-		[2]string{gotoHint(keymap.GotoImageAll), "every card's picture"},
 	)
+	// gX fetches a list's pictures; a game is no list.
+	if p.cardsView() != nil {
+		keys = append(keys, [2]string{gotoHint(keymap.GotoImageAll), "every card's picture"})
+	}
+	return keys
 }
 
 // keepFilterKeys is the keep-the-filter prompt's keymap. enter names the
@@ -561,9 +567,11 @@ func (m Model) statsHints() [][2]string {
 	}
 	keys = append(keys,
 		hint("clear stats-filter", keymap.Stats, keymap.StatsClear),
-		hint("odds", keymap.Stats, keymap.StatsOddsNext),
-		hint("close", keymap.Stats, keymap.StatsClose),
 	)
+	if !m.statGame() {
+		keys = append(keys, hint("odds", keymap.Stats, keymap.StatsOddsNext))
+	}
+	keys = append(keys, hint("close", keymap.Stats, keymap.StatsClose))
 	if m.onTags() {
 		order := "tags by name"
 		if m.stats.tagsByName {

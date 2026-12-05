@@ -51,7 +51,7 @@ type infoPanel struct {
 // under it, so the panel describes what that panel has instead, and the
 // picture is back when a list of cards is.
 func (p *infoPanel) shows(focused *panel) infoMode {
-	if p.mode == infoImage && (focused == nil || focused.cardsView() == nil) {
+	if p.mode == infoImage && (focused == nil || !focused.hasCard()) {
 		return infoCard
 	}
 	return p.mode

@@ -194,7 +194,8 @@ func (m Model) statCards() (counted, source []deck.Card) {
 	return nil, nil
 }
 
-// statList is the list the statistics describe and narrow.
+// statList is the list the statistics describe and narrow: in a goldfish
+// game, its cards outside the library.
 func (m Model) statList() *cardList {
 	if m.stats.editing {
 		return m.ws.editingList()
@@ -203,7 +204,36 @@ func (m Model) statList() *cardList {
 	if p == nil {
 		return nil
 	}
+	if v, ok := p.top().(*fishView); ok {
+		return v.statList()
+	}
 	return p.cardsView()
+}
+
+// statGame reports whether the statistics are counting a goldfish game.
+func (m Model) statGame() bool {
+	return !m.stats.editing && m.focusedFish() != nil
+}
+
+// odds is the opening-hand odds being shown, 0 for counts. A game's cards
+// are already drawn, so it only ever shows counts.
+func (m Model) odds() int {
+	if m.statGame() {
+		return 0
+	}
+	return m.stats.odds
+}
+
+// countedList is the list whose statistics narrowing a panel shows: its
+// list of cards, or a game's cards outside the library.
+func (p *panel) countedList() *cardList {
+	if l := p.cardsView(); l != nil {
+		return l
+	}
+	if v, ok := p.top().(*fishView); ok {
+		return v.counted
+	}
+	return nil
 }
 
 // statEntry is one row the statistics walk: a group's heading, or a row of
@@ -509,7 +539,7 @@ func (m *Model) clearActiveFilters() {
 	if p == nil {
 		return
 	}
-	clearStatFilter(p.cardsView())
+	clearStatFilter(p.countedList())
 	if v, ok := p.top().(filterable); ok {
 		v.setFilter("")
 	}
@@ -519,7 +549,7 @@ func (m *Model) clearActiveFilters() {
 // categories and the text filters alike. B.
 func (m *Model) clearAllFilters() {
 	for _, p := range m.ws.panels {
-		clearStatFilter(p.cardsView())
+		clearStatFilter(p.countedList())
 		if v, ok := p.top().(filterable); ok {
 			v.setFilter("")
 		}
@@ -578,6 +608,9 @@ func (m *Model) statsKey(key string) bool {
 	case keymap.StatsClear:
 		clearStatFilter(m.statList())
 	case keymap.StatsOddsNext:
+		if m.statGame() {
+			return false // nothing to draw
+		}
 		m.stepOdds(1)
 	case keymap.StatsClose:
 		m.closeStats()
@@ -720,7 +753,7 @@ func (m Model) renderStats(width int) []string {
 	labelWidth = minInt(labelWidth, maxInt(width/2, 6))
 
 	countWidth := textWidth(itoa(widest))
-	if m.stats.odds > 0 {
+	if m.odds() > 0 {
 		countWidth = len("100%")
 	}
 	// Two columns for the and/or mark, beside the label.
@@ -731,7 +764,7 @@ func (m Model) renderStats(width int) []string {
 		cursor = -1 // nothing highlighted in a window in the background
 	}
 	memo := m.stats.memo
-	key := drawKey{counted: memo.keyOrZero(), width: width, odds: m.stats.odds,
+	key := drawKey{counted: memo.keyOrZero(), width: width, odds: m.odds(),
 		expr: expr.String(), hints: m.hintsExpanded, folds: m.stats.foldGen}
 	if memo != nil && memo.ok && memo.drawnOK && memo.drawnKey == key {
 		return memo.highlight(cursor, m.tagMeaning(width))
@@ -753,8 +786,8 @@ func (m Model) renderStats(width int) []string {
 		}
 		bar := statBar{row: r, label: m.statLabel(r), mark: statMark(expr, r),
 			labelWidth: labelWidth, barWidth: barWidth, countWidth: countWidth}
-		if m.stats.odds > 0 {
-			bar.fraction = statOdds(r, pop, m.stats.odds)
+		if m.odds() > 0 {
+			bar.fraction = statOdds(r, pop, m.odds())
 			bar.value = fmt.Sprintf("%.0f%%", bar.fraction*100)
 		} else {
 			bar.fraction = float64(r.Count) / float64(widest)
@@ -1091,8 +1124,11 @@ func (m Model) statTitle() string {
 	if m.stats.editing {
 		t += " · editing deck"
 	}
-	if m.stats.odds > 0 {
-		t += fmt.Sprintf(" · P(≥%d in opening %d)", m.stats.odds, stats.HandSize)
+	if m.statGame() {
+		t += " · outside the library"
+	}
+	if m.odds() > 0 {
+		t += fmt.Sprintf(" · P(≥%d in opening %d)", m.odds(), stats.HandSize)
 	}
 	return t
 }

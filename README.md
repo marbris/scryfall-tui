@@ -567,6 +567,12 @@ offers the tokens your deck's cards make, and `3 Treasure` makes three. The toke
 downloaded the first time you press `i` (about 1.5 MB, kept for a week). A token that leaves the
 battlefield is gone.
 
+`s` counts the game's cards outside the library: hand, battlefield, graveyard, exile and command
+zone, as they stand after each move. Narrowing by a category (`ctrl+a`, `ctrl+o`, `ctrl+n`) shows
+only those cards in the game; `b` or `esc` shows them all again. `space n` opens a second view of
+the same game, with its own cursor and narrowing (one for the battlefield's creatures, say).
+`gx` and `gv` work on the game's card as on any list.
+
 ## Keys
 
 `?` shows the keys for wherever you are, along the bottom of each panel.
@@ -648,6 +654,8 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `v` | pick the card; `enter`, `t`, `m`, `+`, `-` and `w` then act on the picks |
 | `a` | attach the picks under the card; on an attached card, take it off |
 | `i` | make a token (`tab` completes its name; `3 Treasure` makes three) |
+| `s` | statistics of the cards outside the library |
+| `space n` | a second view of the same game |
 | `u` | undo |
 | `R` | start over |
 

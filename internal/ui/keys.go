@@ -326,8 +326,8 @@ func (m *Model) escStep(p *panel) (string, func()) {
 		return "drop picks", func() { p.top().clear() }
 	case func() bool { v, ok := p.top().(filterable); return ok && v.filterText() != "" }():
 		return "clear /filter", func() { p.clearFilter() }
-	case p.cardsView() != nil && len(p.cardsView().statFilter) > 0:
-		return "clear stats-filter", func() { clearStatFilter(p.cardsView()) }
+	case p.countedList() != nil && len(p.countedList().statFilter) > 0:
+		return "clear stats-filter", func() { clearStatFilter(p.countedList()) }
 	case len(p.stack) > 1:
 		label := "back"
 		if _, ok := p.stack[len(p.stack)-2].(*deckList); ok {
@@ -594,7 +594,7 @@ func (m Model) handleGoto(key string) (tea.Model, tea.Cmd) {
 // the information panel, a deck of somebody else's on Moxfield.
 func (m *Model) gx(p *panel) tea.Cmd {
 	switch v := p.top().(type) {
-	case *cardList:
+	case *cardList, *fishView:
 		// gx again puts the card back: the same key in and out, so esc is
 		// left for the panel's own steps back.
 		if m.info.mode == infoImage {
@@ -603,8 +603,8 @@ func (m *Model) gx(p *panel) tea.Cmd {
 			m.info.offset = 0
 			return nil
 		}
-		if c, ok := v.current(); ok {
-			return m.gxCard(c.Card)
+		if c := m.focusedCard(); c != nil {
+			return m.gxCard(*c)
 		}
 	case *deckList:
 		e, ok := v.current()
@@ -630,12 +630,12 @@ func (m *Model) versions(p *panel) tea.Cmd {
 		p.loading = true
 		return loadVersions(p.id, e.slug, e.name)
 
-	case *cardList:
+	case *cardList, *fishView:
 		// A card row is a card, whatever list it is in. The cursor is on a
 		// card, so gv is about that card — a deck's own versions belong to
 		// the deck's row in the decks panel, where the cursor is on a deck.
-		if c, ok := v.current(); ok {
-			return m.openHistory(c.Card)
+		if c := m.focusedCard(); c != nil {
+			return m.openHistory(*c)
 		}
 
 	case *rulesView:

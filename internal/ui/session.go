@@ -53,6 +53,9 @@ type panelSession struct {
 	// Game is a goldfish game, every card where it was. Query is the
 	// deck's name.
 	Game *goldfish.Saved `json:"game,omitempty"`
+	// SameGame is a second view (space n) of the game kept by the panel
+	// at this place in the session, counting from 1, kept once.
+	SameGame int `json:"sameGame,omitempty"`
 }
 
 // statsSession is the statistics column: whether it was up, for which list
@@ -129,6 +132,8 @@ func (m Model) saveSession() {
 		s.Info = infoImage.String()
 	}
 
+	// Where each game was kept, for a second view of it to point at.
+	keptGame := map[*goldfish.Game]int{}
 	for i, p := range m.ws.panels {
 		ps := panelSession{Kind: p.kind.String()}
 		switch v := p.top().(type) {
@@ -157,8 +162,16 @@ func (m Model) saveSession() {
 		case *fishView:
 			ps.Kind = "goldfish"
 			ps.Query = v.name
-			saved := v.game.Save()
-			ps.Game = &saved
+			if v.counted != nil {
+				ps.Stats = saveClauses(v.counted.statFilter)
+			}
+			if at, ok := keptGame[v.game]; ok {
+				ps.SameGame = at + 1
+			} else {
+				keptGame[v.game] = len(s.Panels)
+				saved := v.game.Save()
+				ps.Game = &saved
+			}
 		case nil:
 			// A search still in flight has no view yet but does have a
 			// query, and that is the part worth keeping. A panel with
@@ -224,7 +237,16 @@ func (m *Model) restore() tea.Cmd {
 	}
 
 	var cmds []tea.Cmd
-	for _, ps := range s.Panels {
+	// A game is loaded once, for every panel that shows it: by its place
+	// in the session.
+	type gameLoad struct {
+		name    string
+		saved   goldfish.Saved
+		targets []fishTarget
+	}
+	games := map[int]*gameLoad{}
+	var gameOrder []int
+	for at, ps := range s.Panels {
 		ps := ps
 		switch ps.Kind {
 		case "find":
@@ -250,7 +272,8 @@ func (m *Model) restore() tea.Cmd {
 			m.openSettings()
 
 		case "goldfish":
-			if ps.Game == nil {
+			g := games[ps.SameGame-1]
+			if ps.Game == nil && g == nil {
 				continue
 			}
 			p := m.ws.open(KindGoldfish)
@@ -258,7 +281,12 @@ func (m *Model) restore() tea.Cmd {
 			p.search.Blur()
 			p.loading = true
 			p.title = "goldfish: " + ps.Query
-			cmds = append(cmds, loadFish(p.id, ps.Query, *ps.Game))
+			if ps.Game != nil {
+				g = &gameLoad{name: ps.Query, saved: *ps.Game}
+				games[at] = g
+				gameOrder = append(gameOrder, at)
+			}
+			g.targets = append(g.targets, fishTarget{panel: p.id, stats: ps.Stats})
 
 		case "rules":
 			p := m.ws.open(KindRules)
@@ -285,6 +313,11 @@ func (m *Model) restore() tea.Cmd {
 			}
 			cmds = append(cmds, openLocalDeck(p.id, true, ps.Deck))
 		}
+	}
+
+	for _, at := range gameOrder {
+		g := games[at]
+		cmds = append(cmds, loadFish(g.targets, g.name, g.saved))
 	}
 
 	if m.ws.count() == 0 {

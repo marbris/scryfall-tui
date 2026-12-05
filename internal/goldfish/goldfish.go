@@ -103,6 +103,8 @@ type Game struct {
 	// grouping is set while Together runs, and grouped once the first
 	// change in it has been remembered.
 	grouping, grouped bool
+	// gen counts changes, for what is worked out from the game and kept.
+	gen int
 }
 
 type snapshot struct {
@@ -191,6 +193,7 @@ func (g *Game) ZoneOf(id int) (Zone, int) {
 // before it changes something, so an action that changes nothing leaves
 // nothing to undo.
 func (g *Game) remember() {
+	g.gen++
 	if g.grouping {
 		if g.grouped {
 			return
@@ -214,6 +217,7 @@ func (g *Game) Undo() bool {
 	}
 	s := g.undo[len(g.undo)-1]
 	g.undo = g.undo[:len(g.undo)-1]
+	g.gen++
 	g.cards, g.zones, g.Turn, g.Mulligans, g.known = s.cards, s.zones, s.turn, s.mulligans, s.known
 	return true
 }
@@ -224,6 +228,10 @@ func (g *Game) Together(f func()) {
 	defer func() { g.grouping, g.grouped = false, false }()
 	f()
 }
+
+// Gen changes whenever the game does: what is worked out from it can be
+// kept until it moves.
+func (g *Game) Gen() int { return g.gen }
 
 // CanUndo reports whether there is an action to take back.
 func (g *Game) CanUndo() bool { return len(g.undo) > 0 }

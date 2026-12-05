@@ -54,6 +54,55 @@ type fishView struct {
 	// lastToken is the token i last made, which its prompt starts with,
 	// so i enter makes another.
 	lastToken string
+	// counted is the game's cards outside the library as a list, which the
+	// statistics count and narrow; countedAt is the game's Gen it was made
+	// at. Built when the statistics first ask.
+	counted   *cardList
+	countedAt int
+}
+
+// statList is the cards the statistics count: everything outside the
+// library (Martin's call: what's in it is what you don't know), one row a
+// name, as many copies as are out.
+func (v *fishView) statList() *cardList {
+	g := v.game
+	if v.counted != nil && v.countedAt == g.Gen() {
+		return v.counted
+	}
+	var cards []deck.Card
+	at := map[string]int{}
+	for _, z := range fishZones {
+		if z == goldfish.Library {
+			continue
+		}
+		for _, id := range g.Cards(z) {
+			c := g.Card(id).Card
+			key := strings.ToLower(c.Card.Name)
+			if i, ok := at[key]; ok {
+				cards[i].Qty++
+				continue
+			}
+			at[key] = len(cards)
+			c.Qty = 1
+			cards = append(cards, c)
+		}
+	}
+	if v.counted == nil {
+		v.counted = newCardList(cards, sortMana, "game")
+	} else {
+		v.counted.all = cards
+		v.counted.refresh()
+	}
+	v.countedAt = g.Gen()
+	return v.counted
+}
+
+// matches is whether a card is in the statistics' narrowing, if any.
+func (v *fishView) matches(id int) bool {
+	if v.counted == nil || len(v.counted.statFilter) == 0 {
+		return true
+	}
+	return v.counted.statFilter.Match(effective(v.game.Card(id).Card, ""))
 }
 
 // fishZones is the order the zones are drawn in: what you play from and
@@ -91,6 +140,7 @@ func (v *fishView) shown(z goldfish.Zone) []int {
 	ids := g.Cards(z)
 	switch z {
 	case goldfish.Library:
+		// Not counted, so not narrowed: the cards you're looking at stay.
 		return ids[:g.Known()]
 	case goldfish.Battlefield:
 		var rest, lands []int
@@ -106,12 +156,27 @@ func (v *fishView) shown(z goldfish.Zone) []int {
 		}
 		var out []int
 		for _, id := range append(rest, lands...) {
-			out = append(out, id)
-			out = append(out, g.Attached(id)...)
+			var under []int
+			for _, a := range g.Attached(id) {
+				if v.matches(a) {
+					under = append(under, a)
+				}
+			}
+			// A card stays while it, or something on it, is in the narrowing.
+			if v.matches(id) || len(under) > 0 {
+				out = append(out, id)
+				out = append(out, under...)
+			}
 		}
 		return out
 	}
-	return ids
+	var out []int
+	for _, id := range ids {
+		if v.matches(id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func isLand(c goldfish.Card) bool {
@@ -233,10 +298,15 @@ func (v *fishView) subtitle() string {
 	if g.Mulligans > 0 {
 		out += " · mulligans " + itoa(g.Mulligans)
 	}
+	if v.counted != nil && len(v.counted.statFilter) > 0 {
+		out += " · [" + v.counted.statFilter.String() + "]"
+	}
 	return out
 }
 
 func (v *fishView) lines(width, height int, focused bool, m *Model) []string {
+	// The other view of the game, or a narrowing, may have taken rows away.
+	v.clamp()
 	head := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true)
 	muted := lipgloss.NewStyle().Foreground(theme.TextMuted)
 	var out []string
@@ -337,11 +407,6 @@ func (v *fishView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 	g := v.game
 	id, onCard := v.current()
 	sel := v.selection()
-	// The statistics count a list of cards, and a game isn't one (yet): s
-	// here would open an empty column.
-	if keymap.Lookup(keymap.Global, k) == keymap.GlobalStats {
-		return true, nil
-	}
 	action := keymap.Lookup(keymap.Goldfish, k)
 	switch action {
 	case keymap.GoldfishPick:
@@ -552,11 +617,11 @@ func (v *fishView) keys() []hintGroup {
 		game = append(game, gk("undo", keymap.GoldfishUndo))
 	}
 	game = append(game, gk("start over", keymap.GoldfishRestart))
+	// The information panel's keys are infoKeys', as for a list of cards.
 	return []hintGroup{
 		{"navigation", nil},
 		{"card", card},
 		{"game", game},
-		{"info panel", [][2]string{hint("half page", keymap.Global, keymap.GlobalInfoUp, keymap.GlobalInfoDown)}},
 	}
 }
 
@@ -667,16 +732,24 @@ func (m *Model) handleFishMove(key string) {
 
 // ── Kept between sessions ───────────────────────────────────────
 
-// fishLoadedMsg is a kept game, its cards found again.
+// fishLoadedMsg is a kept game, its cards found again, and the panels that
+// show it: more than one when space n made a second view.
 type fishLoadedMsg struct {
+	targets []fishTarget
+	name    string
+	game    *goldfish.Game
+}
+
+// fishTarget is a panel waiting for a kept game, and its statistics
+// narrowing.
+type fishTarget struct {
 	panel int
-	name  string
-	game  *goldfish.Game
+	stats []savedClause
 }
 
 // loadFish finds a kept game's cards, off the main loop: the way a deck's
 // are, from the cards on disk and then Scryfall.
-func loadFish(panelID int, name string, s goldfish.Saved) tea.Cmd {
+func loadFish(targets []fishTarget, name string, s goldfish.Saved) tea.Cmd {
 	return func() tea.Msg {
 		cards, _ := resolveFish(s.Entries())
 		var token func(goldfish.SavedCard) (deck.Card, bool)
@@ -700,7 +773,7 @@ func loadFish(panelID int, name string, s goldfish.Saved) tea.Cmd {
 			c.Commander, c.Tags = sc.Commander, sc.Tags
 			return c, ok
 		}
-		return fishLoadedMsg{panel: panelID, name: name, game: goldfish.Load(s, find, fishSeed())}
+		return fishLoadedMsg{targets: targets, name: name, game: goldfish.Load(s, find, fishSeed())}
 	}
 }
 
@@ -709,10 +782,28 @@ func printingKey(name, set, number string) string {
 }
 
 func (m Model) handleFishLoaded(msg fishLoadedMsg) (tea.Model, tea.Cmd) {
-	p := m.ws.byID(msg.panel)
-	if p == nil {
-		return m, nil
+	for _, t := range msg.targets {
+		p := m.ws.byID(t.panel)
+		if p == nil {
+			continue
+		}
+		v := &fishView{game: msg.game, name: msg.name, rules: m.rules}
+		if e := restoreClauses(t.stats); len(e) > 0 {
+			v.statList().statFilter = e
+			v.counted.refresh()
+		}
+		p.show(v)
 	}
-	p.show(&fishView{game: msg.game, name: msg.name, rules: m.rules})
 	return m, nil
+}
+
+// copy is a second view of the same game, for space n: its own cursor and
+// narrowing, nothing picked.
+func (v *fishView) copy() *fishView {
+	c := *v
+	c.picks, c.noting = nil, nil
+	if v.counted != nil {
+		c.counted = v.counted.copy()
+	}
+	return &c
 }

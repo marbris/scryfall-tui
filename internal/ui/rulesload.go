@@ -119,6 +119,14 @@ func (m Model) focusedCard() *mtg.Card {
 	if p == nil {
 		return nil
 	}
+	if v, ok := p.top().(*fishView); ok {
+		id, ok := v.current()
+		if !ok {
+			return nil
+		}
+		card := v.game.Card(id).Card.Card
+		return &card
+	}
 	l := p.cardsView()
 	if l == nil {
 		return nil
