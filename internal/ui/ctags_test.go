@@ -80,14 +80,7 @@ func TestATagKeptFromTheStatisticsKeepsBothFilters(t *testing.T) {
 	m = slashFilter(m, "mv<=1")
 	m = pointStat(t, drive(m, "s"), stats.TypeGroup, "Creature")
 	m = drive(m, "ctrl+a")
-	// T f keeps it with the statistics up; their ctrl+t is a row's, and
-	// does nothing on Creature.
-	if hints := strings.Join(flatHints(m.statsHints()), " "); strings.Contains(hints, "ctrl+t") {
-		t.Errorf("ctrl+t is offered on the Creature row: %s", hints)
-	}
-	if m = drive(m, "ctrl+t"); m.ws.current().asking != askNone {
-		t.Fatal("ctrl+t on a plain row asked for a name")
-	}
+	// T f keeps it with the statistics up; their ctrl+t is a row's.
 	m = keepAs(t, m, "dorks")
 	kept := globalTags.ctag("dorks")
 	if kept == nil || kept.definition() != "/mv<=1 · [Creature]" {
@@ -285,21 +278,39 @@ func TestWithTheStatisticsUpCtrlTIsOfferedByTheRowUnderIt(t *testing.T) {
 	m := withCards(sized(170, 50), "d", taggedCards(), sortArrival)
 	m = drive(m, "s", "?")
 
-	// No filter, on a plain row: nothing.
+	// On a category: show it with the tags. Never to keep the filter.
 	m = pointStat(t, m, stats.TypeGroup, "Instant")
-	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") || strings.Contains(view, "ctrl+t") {
-		t.Errorf("ctrl+t offered with nothing to do:\n%s", view)
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") || !strings.Contains(view, "ctrl+t show with the tags") {
+		t.Errorf("ctrl+t not offered on a category:\n%s", view)
+	}
+	// On a heading: nothing.
+	m = pointStat(t, m, stats.TypeGroup, "Instant")
+	for i := 0; i < 40; i++ {
+		if r, ok := m.statUnder(); ok && r.Heading {
+			break
+		}
+		m = drive(m, "ctrl+k")
+	}
+	if r, ok := m.statUnder(); !ok || !r.Heading {
+		t.Fatal("didn't reach a heading")
+	}
+	if what, _ := m.ctrlTUnder(); what != ctrlTNone {
+		t.Errorf("ctrl+t does %v on a heading", what)
+	}
+	if hints := strings.Join(flatHints(m.statsHints()), " "); strings.Contains(hints, "ctrl+t") {
+		t.Errorf("ctrl+t offered on a heading: %s", hints)
 	}
 	// On a Tagger row: show it with the tags.
 	m = pointStat(t, m, stats.TaggerGroup, "removal")
 	if view := stripANSI(m.View()); !strings.Contains(view, "show with the tags") {
 		t.Errorf("not offered on a Tagger row:\n%s", view)
 	}
-	// With a filter, on a plain row: still nothing — keeping it is T f's.
+	// With a filter, on a category: it shows the category, never keeps
+	// the filter — that is T f's.
 	m = slashFilter(m, "sol")
 	m = pointStat(t, m, stats.TypeGroup, "Instant")
-	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") || strings.Contains(view, "ctrl+t") {
-		t.Errorf("ctrl+t offered on a plain row with a filter:\n%s", view)
+	if view := stripANSI(m.View()); strings.Contains(view, "keep the filter") {
+		t.Errorf("ctrl+t offers to keep the filter:\n%s", view)
 	}
 	m = keepAs(t, m, "rocks")
 	// On the computed tag's row: take it out.
@@ -519,5 +530,68 @@ func TestComputedTagsAreDrawnApartFromTaggersAndYours(t *testing.T) {
 	}
 	if globalTags.rowOf("dorks").Color != theme.ComputedTag || globalTags.rowOf("removal").Color != theme.Info {
 		t.Error("the rows' colours differ")
+	}
+}
+
+func TestCtrlTOnACategoryShowsItWithTheTags(t *testing.T) {
+	isolate(t)
+	freshGlobalTags(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = drive(m, "s")
+	m = pointStat(t, m, stats.TypeGroup, "Creature")
+	m = drive(m, "ctrl+t")
+	kept := globalTags.ctag("t:creature")
+	if kept == nil || kept.Query != "" || len(kept.Stats) != 1 || kept.Stats[0].Path != "type:Creature" {
+		t.Fatalf("kept %+v (notice %q)", kept, m.notice)
+	}
+	if got := loadCtags(); len(got) != 1 || got[0].Name != "t:creature" {
+		t.Errorf("computedtags.json holds %+v", got)
+	}
+	r, ok := findRow(m.statGroups(), "Tags", "t:creature")
+	if !ok || r.Count != 3 || r.Color != theme.ComputedTag {
+		t.Fatalf("its row among the tags is %+v (found %v), want the 3 creatures", r, ok)
+	}
+	// ctag: in / finds it like any computed tag.
+	l := m.ws.current().cardsView()
+	m = drive(m, "s")
+	m = slashFilter(m, "ctag:t:creature")
+	if l.count() != 3 {
+		t.Errorf("ctag:t:creature left %d cards", l.count())
+	}
+	m = drive(m, "b", "s")
+
+	// On the Creature row again it offers to take it out, and does.
+	m = pointStat(t, m, stats.TypeGroup, "Creature")
+	if what, name := m.ctrlTUnder(); what != ctrlTDrop || name != "t:creature" {
+		t.Errorf("ctrl+t again would do %v to %q", what, name)
+	}
+	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "ctrl+t take out of the tags") {
+		t.Errorf("hints: %s", hints)
+	}
+	m = drive(m, "ctrl+t")
+	if globalTags.ctag("t:creature") != nil {
+		t.Error("ctrl+t again didn't take it out")
+	}
+}
+
+func TestCategoryNamesReadAsQueries(t *testing.T) {
+	for _, tc := range []struct{ group, label, path, want string }{
+		{"Color", "Red", "", "c:r"},
+		{"Color", "Multi", "", "c:m"},
+		{"Color", "Colorless", "", "c:c"},
+		{stats.TypeGroup, "Human", "type:Creature/Human", "t:human"},
+		{stats.TypeGroup, "Creature", "type:Creature", "t:creature"},
+		{"Mana Value", "3", "", "mv=3"},
+		{"Mana Value", "7+", "", "mv>=7"},
+		{"Mana Value", "X", "", "mv=x"},
+		{"Rarity", "mythic", "", "r:mythic"},
+		{"Price (USD)", "<$0.5", "", "usd<0.5"},
+		{"Price (USD)", "$1–5", "", "usd:1-5"},
+		{"Price (USD)", ">$100", "", "usd>100"},
+	} {
+		got, ok := categoryName(stats.Row{Group: tc.group, Label: tc.label, Path: tc.path})
+		if !ok || got != tc.want {
+			t.Errorf("%s %s: %q, want %q", tc.group, tc.label, got, tc.want)
+		}
 	}
 }

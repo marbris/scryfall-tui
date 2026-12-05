@@ -420,13 +420,18 @@ const (
 	ctrlTShowOtag
 	// ctrlTDrop takes the computed tag under it out of the tags.
 	ctrlTDrop
+	// ctrlTShowRow shows any other category with the tags: a computed tag
+	// whose filter is that one row, named as a query would write it (c:r).
+	ctrlTShowRow
 )
 
 // ctrlTUnder is what ctrl+t would do on the highlighted row, and the name
 // it would do it to. On a Scryfall Tagger row, or an otag row among the
 // tags, it shows that tag with the tags or takes it out; on a computed
-// tag's row it takes it out; anywhere else nothing. Keeping the list's
-// filter as a tag is T f's, not a row's.
+// tag's row it takes it out; on any other category (Red, Human, 3) it
+// shows it with the tags as a computed tag, or takes that out again; on
+// your own tags and the headings nothing. Keeping the list's filter as a
+// tag is T f's, not a row's.
 func (m Model) ctrlTUnder() (ctrlT, string) {
 	r, ok := m.statUnder()
 	if !ok {
@@ -445,13 +450,22 @@ func (m Model) ctrlTUnder() (ctrlT, string) {
 	if name, ok := stats.CtagName(r); ok {
 		return ctrlTDrop, name
 	}
+	if r.Heading || r.Group == "Tags" || r.Group == stats.TaggerGroup {
+		return ctrlTNone, ""
+	}
+	if t := ctagOfRow(r); t != nil {
+		return ctrlTDrop, t.Name
+	}
+	if name, ok := categoryName(r); ok {
+		return ctrlTShowRow, name
+	}
 	return ctrlTNone, ""
 }
 
 // ctrlTHint is what ctrl+t's hint says it would do.
 func (m Model) ctrlTHint() (string, bool) {
 	switch what, _ := m.ctrlTUnder(); what {
-	case ctrlTShowOtag:
+	case ctrlTShowOtag, ctrlTShowRow:
 		return "show with the tags", true
 	case ctrlTDrop:
 		return "take out of the tags", true
@@ -466,6 +480,17 @@ func (m *Model) statsCtrlT() bool {
 	switch what {
 	case ctrlTShowOtag:
 		replaced := globalTags.keep(&computedTag{Name: name, Query: otagQuery(name)})
+		saveCtags(globalTags.ctags)
+		m.refreshLists()
+		m.notice = name + " shows with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on it again takes it out"
+		if replaced {
+			m.notice = name + " shows with the tags, in place of the filter kept as " + name
+		}
+	case ctrlTShowRow:
+		r, _ := m.statUnder()
+		replaced := globalTags.keep(&computedTag{Name: name,
+			Stats: []savedClause{{Op: opName(stats.And), Group: r.Group, Label: r.Label, Path: r.Path}}})
+		globalTags.markLoops()
 		saveCtags(globalTags.ctags)
 		m.refreshLists()
 		m.notice = name + " shows with the tags — " + keymap.Hint(keymap.Stats, keymap.StatsOtag) + " on it again takes it out"

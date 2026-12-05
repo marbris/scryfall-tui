@@ -385,6 +385,55 @@ func (m *Model) refreshLists() {
 	}
 }
 
+// ── A category shown with the tags ──────────────────────────────
+
+// ctagOfRow is the computed tag that is just one statistics row, shown with
+// the tags by ctrl+t on it, if there is one.
+func ctagOfRow(r stats.Row) *computedTag {
+	for _, t := range globalTags.ctags {
+		if t.Query == "" && len(t.Stats) == 1 {
+			sc := t.Stats[0]
+			if sc.Op == opName(stats.And) && sc.Group == r.Group && sc.Label == r.Label && sc.Path == r.Path {
+				return t
+			}
+		}
+	}
+	return nil
+}
+
+// categoryName is how a query would write a statistics row, as the name
+// of the computed tag ctrl+t makes of it: c:r, t:human, mv=3, r:rare,
+// usd<0.5. The row stays the filter (Color leaves out lands, as the row
+// does); the name only says which it is.
+func categoryName(r stats.Row) (string, bool) {
+	label := strings.ToLower(r.Label)
+	if r.Group == "" || label == "" {
+		return "", false
+	}
+	switch r.Group {
+	case "Color":
+		code := map[string]string{"white": "w", "blue": "u", "black": "b", "red": "r", "green": "g",
+			"colorless": "c", "multi": "m"}[label]
+		return "c:" + code, code != ""
+	case stats.TypeGroup:
+		return "t:" + label, true
+	case "Mana Value":
+		if n, ok := strings.CutSuffix(label, "+"); ok {
+			return "mv>=" + n, true
+		}
+		return "mv=" + label, true
+	case "Rarity":
+		return "r:" + label, true
+	case "Price (USD)":
+		price := strings.ReplaceAll(strings.ReplaceAll(label, "$", ""), "–", "-")
+		if strings.HasPrefix(price, "<") || strings.HasPrefix(price, ">") {
+			return "usd" + price, true
+		}
+		return "usd:" + price, true
+	}
+	return strings.ToLower(r.Group) + ":" + label, true
+}
+
 // ── In the decks panel ──────────────────────────────────────────
 
 // ctagEntries is the computed tags as rows of the decks panel's global tags
