@@ -21,11 +21,12 @@ import (
 // one type means every key that works on a list works on both.
 
 type cardList struct {
+	// deckState is the cards and what has been done to them. Every panel
+	// showing one deck of yours holds the same one (see deckState).
+	*deckState
+
 	// pick is F's highlight on the current card's tags, while it is up.
 	pick *tagPick
-	// all is every card, in the order it arrived. Nothing reorders this;
-	// the sort and the filter build rows from it, so both can be undone.
-	all []deck.Card
 	// gen counts refreshes. Everything that changes the cards or their
 	// narrowing goes through refresh, so the statistics, kept between
 	// frames, know by it when to count again.
@@ -93,6 +94,28 @@ type cardList struct {
 	rulings   map[string][]mtg.Ruling
 	rulingErr map[string]error
 
+	// arrivalName is what to call the order the cards came in — "as found"
+	// says nothing, where "scryfall order" and "decklist" say what you're
+	// looking at.
+	arrivalName string
+}
+
+// deckState is a list's cards and what has been done to them: everything
+// that belongs to the deck rather than to the panel showing it. Every panel
+// showing the same deck of yours holds the same deckState — the second one
+// opened takes up the first's, and space n shares it — so an edit, an undo
+// or another ttr's change merged in is in all of them at once, and none can
+// write older cards over newer. Each panel keeps its own sorts, filters,
+// cursor and picks, and refreshes its rows when a panel sharing its deck
+// edits it (Model.refreshSharers).
+//
+// A search or somebody else's deck has one of its own: it isn't edited, and
+// isn't shared.
+type deckState struct {
+	// all is every card, in the order it arrived. Nothing reorders this;
+	// the sort and the filter build rows from it, so both can be undone.
+	all []deck.Card
+
 	// legality is the verdict on this deck, when it is one and someone has
 	// worked it out. Recomputed as you edit, since an edit is exactly what
 	// changes the answer.
@@ -114,11 +137,6 @@ type cardList struct {
 	tagEdits int
 	// undo holds the deck as it stood before each edit.
 	undo []undoStep
-
-	// arrivalName is what to call the order the cards came in — "as found"
-	// says nothing, where "scryfall order" and "decklist" say what you're
-	// looking at.
-	arrivalName string
 }
 
 func newCardList(cards []deck.Card, order cardSort, arrivalName string) *cardList {
@@ -126,7 +144,7 @@ func newCardList(cards []deck.Card, order cardSort, arrivalName string) *cardLis
 		arrivalName = "as found"
 	}
 	l := &cardList{
-		all: cards, order: order, desc1: order.descending(), marks: map[string]bool{}, arrivalName: arrivalName,
+		deckState: &deckState{all: cards}, order: order, desc1: order.descending(), marks: map[string]bool{}, arrivalName: arrivalName,
 		rulings: map[string][]mtg.Ruling{}, rulingErr: map[string]error{},
 	}
 	l.refresh()

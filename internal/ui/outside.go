@@ -121,19 +121,25 @@ func (m Model) opened(slug string, c diskCopy, l *cardList) {
 	m.files.seen[slug] = c
 }
 
-// rebase merges another ttr's change into every open list of a deck, and
-// into their undo snapshots.
+// rebase merges another ttr's change into the open deck, and into its undo
+// snapshots, then refreshes every list showing it. The panels on one deck
+// share its cards (deckState), so each deckState is merged once: merged
+// again, their change would be applied twice.
 func (m Model) rebase(slug string, base, theirs []deck.Card) {
+	merged := map[*deckState]bool{}
 	for _, d := range m.openDecks() {
 		l := d.list
 		if l.deck.Slug != slug {
 			continue
 		}
-		l.all = deck.MergeCards(base, theirs, l.all)
-		for i := range l.undo {
-			l.undo[i].cards = deck.MergeCards(base, theirs, l.undo[i].cards)
+		if !merged[l.deckState] {
+			merged[l.deckState] = true
+			l.all = deck.MergeCards(base, theirs, l.all)
+			for i := range l.undo {
+				l.undo[i].cards = deck.MergeCards(base, theirs, l.undo[i].cards)
+			}
+			l.recheck()
 		}
-		l.recheck()
 		l.refresh()
 	}
 }

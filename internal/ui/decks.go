@@ -189,8 +189,16 @@ func (m Model) handleDeckOpened(msg deckOpenedMsg) (tea.Model, tea.Cmd) {
 	l := newCardList(msg.cards, firstSort(), "decklist")
 	l.name = msg.info.Name
 	l.deck = &msg.info
-	l.dirty = msg.uncommitted
-	l.recheck()
+	if o := m.openList(msg.info.Slug); msg.info.Local() && o != nil {
+		// Open in another panel already: this one shows the same deck,
+		// edits and undo steps included, not a second copy of the file.
+		l.deckState = o.deckState
+		l.dirty = l.dirty || msg.uncommitted
+		l.refresh()
+	} else {
+		l.dirty = msg.uncommitted
+		l.recheck()
+	}
 	if msg.info.Local() {
 		m.opened(msg.info.Slug, msg.file, l)
 	}
@@ -261,6 +269,7 @@ func (m Model) handleDeckRefreshed(msg deckRefreshedMsg) (tea.Model, tea.Cmd) {
 	}
 	if changed {
 		l.refresh()
+		m.refreshSharers(l)
 	}
 	return m, nil
 }
