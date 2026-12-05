@@ -1,6 +1,8 @@
 package moxfield
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -197,5 +199,36 @@ func TestAnImportedNameLosesItsSlashes(t *testing.T) {
 	}
 	if d.Name != "Aggro Mono Red" {
 		t.Errorf("name is %q", d.Name)
+	}
+}
+
+func TestALongUsernameIsntTakenForADeck(t *testing.T) {
+	// A deck id is 16+ letters and digits, and so is a long username:
+	// "WizardsOfTheCoast" was followed as a deck that didn't exist. A bare
+	// word is a deck only if Moxfield has one by that id; a URL always is.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/HoXmEZkVqEi0kybdMDAeIw") {
+			w.Write([]byte(`{"name":"Draconic Domination"}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	old := deckURL
+	deckURL = srv.URL + "/decks/%s"
+	defer func() { deckURL = old }()
+
+	if _, _, ok := DeckRef("WizardsOfTheCoast"); ok {
+		t.Error("WizardsOfTheCoast was taken for a deck")
+	}
+	id, d, ok := DeckRef("HoXmEZkVqEi0kybdMDAeIw")
+	if !ok || id != "HoXmEZkVqEi0kybdMDAeIw" || d.Name != "Draconic Domination" {
+		t.Errorf("a bare deck id: %q %q %v", id, d.Name, ok)
+	}
+	if id, _, ok := DeckRef("https://moxfield.com/decks/Gone1234"); !ok || id != "Gone1234" {
+		t.Errorf("a URL is a deck even when it can't be fetched: %q %v", id, ok)
+	}
+	if _, _, ok := DeckRef("ghen"); ok {
+		t.Error("a short word was taken for a deck")
 	}
 }

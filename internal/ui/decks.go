@@ -594,15 +594,15 @@ func renameFolderCmd(e deckEntry, name string) tea.Cmd {
 }
 
 // follow records whatever was pasted into the decks panel's search bar: a
-// Moxfield deck URL or id becomes a remote, anything else is taken for a
-// username.
+// Moxfield deck URL, or the id of a deck Moxfield has, becomes a remote;
+// anything else is taken for a username.
 func follow(input string) tea.Cmd {
 	return func() tea.Msg {
 		b := deck.LoadBookmarks()
 
-		if id, ok := moxfield.Ref(input); ok {
+		if id, d, ok := moxfield.DeckRef(input); ok {
 			name := id
-			if d, err := moxfield.Fetch(id); err == nil && d.Name != "" {
+			if d.Name != "" {
 				name = d.Name
 			}
 			b.AddRemote(deck.Remote{Name: name, ID: id, URL: input})

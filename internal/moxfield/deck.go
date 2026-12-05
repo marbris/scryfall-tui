@@ -20,7 +20,8 @@ import (
 // the deck itself is only a list of ids and quantities — the card data all
 // comes from Scryfall, and deck cards behave like search results everywhere
 // else in the app.
-const deckURL = "https://api2.moxfield.com/v3/decks/all/%s"
+// A var so a test can point it elsewhere.
+var deckURL = "https://api2.moxfield.com/v3/decks/all/%s"
 
 // ── Moxfield types ──────────────────────────────────────────────
 
@@ -94,6 +95,25 @@ func Ref(s string) (string, bool) {
 		return s, true
 	}
 	return "", false
+}
+
+// DeckRef says whether what was pasted names a deck, and fetches it. A URL
+// always does, even one that can't be fetched now. A bare word only does if
+// Moxfield has a deck by that id: a long username is as long as a deck id
+// and made of the same letters ("WizardsOfTheCoast").
+func DeckRef(s string) (string, Deck, bool) {
+	id, ok := Ref(s)
+	if !ok {
+		return "", Deck{}, false
+	}
+	d, err := Fetch(id)
+	if _, isURL := URLID(s); isURL {
+		return id, d, true
+	}
+	if err != nil {
+		return "", Deck{}, false
+	}
+	return id, d, true
 }
 
 // ── Loading ─────────────────────────────────────────────────────
