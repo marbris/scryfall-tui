@@ -1,16 +1,13 @@
 package ui
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
 	"ttr/internal/deck"
-	"ttr/internal/paths"
+	"ttr/internal/state"
 	"ttr/internal/stats"
 )
 
@@ -30,12 +27,6 @@ import (
 //
 // Before 8.0.0 these were "tag lists", kept in taglists.json, and only the
 // pinned ones lent; that file is still read when globaltags.json isn't there.
-
-const (
-	pinnedFile    = "globaltags.json"
-	oldPinnedFile = "taglists.json"
-	otagsFile     = "globalotags.json"
-)
 
 // tagIndex is the lists lending the global tags, and what they say.
 type tagIndex struct {
@@ -82,19 +73,12 @@ func fileStamp(path string) string {
 // narrow themselves without being told what the workspace holds.
 var globalTags = &tagIndex{}
 
-func pinnedPath() string { return filepath.Join(paths.State(), pinnedFile) }
+func pinnedPath() string { return state.Path(state.GlobalTags) }
 
 // loadPinned reads which lists were pinned, dropping any since deleted.
 func loadPinned() []string {
-	body, err := os.ReadFile(pinnedPath())
-	if errors.Is(err, os.ErrNotExist) {
-		body, err = os.ReadFile(filepath.Join(paths.State(), oldPinnedFile))
-	}
-	if err != nil {
-		return nil
-	}
 	var slugs []string
-	if json.Unmarshal(body, &slugs) != nil {
+	if !state.Load(&slugs, state.GlobalTags, state.TagLists) {
 		return nil
 	}
 	var out []string
@@ -107,38 +91,20 @@ func loadPinned() []string {
 }
 
 func savePinned(slugs []string) {
-	body, err := json.Marshal(slugs)
-	if err != nil {
-		return
-	}
-	os.MkdirAll(filepath.Dir(pinnedPath()), 0755)
-	if os.WriteFile(pinnedPath(), body, 0644) == nil {
-		os.Remove(filepath.Join(paths.State(), oldPinnedFile))
-	}
+	state.Save(slugs, state.GlobalTags, state.TagLists)
 }
-
-func otagsPath() string { return filepath.Join(paths.State(), otagsFile) }
 
 // loadOtags reads which otags were shown with the tags.
 func loadOtags() []string {
-	body, err := os.ReadFile(otagsPath())
-	if err != nil {
-		return nil
-	}
 	var labels []string
-	if json.Unmarshal(body, &labels) != nil {
+	if !state.Load(&labels, state.GlobalOtags) {
 		return nil
 	}
 	return labels
 }
 
 func saveOtags(labels []string) {
-	body, err := json.Marshal(labels)
-	if err != nil {
-		return
-	}
-	os.MkdirAll(filepath.Dir(otagsPath()), 0755)
-	os.WriteFile(otagsPath(), body, 0644)
+	state.Save(labels, state.GlobalOtags)
 }
 
 func (x *tagIndex) hasOtag(label string) bool {

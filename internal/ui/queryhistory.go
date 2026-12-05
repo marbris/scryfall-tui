@@ -1,12 +1,8 @@
 package ui
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
-
-	"ttr/internal/paths"
+	"ttr/internal/state"
 )
 
 // The queries you've run, kept between sessions so the search bar behaves
@@ -15,37 +11,25 @@ import (
 // you get back to the end.
 
 const (
-	queryHistoryFile = "queries.json"
-
 	// Enough to reach back through a session or two of searching. The file
 	// is a few kilobytes at that size.
 	queryHistoryMax = 200
 )
 
-func queryHistoryPath() string {
-	return filepath.Join(paths.State(), queryHistoryFile)
-}
+func queryHistoryPath() string { return state.Path(state.Queries) }
 
 // LoadQueryHistory reads the queries, oldest first. A missing or unreadable
 // file just means no history — it's a convenience, not something to report.
 func LoadQueryHistory() []string {
-	body, err := os.ReadFile(queryHistoryPath())
-	if err != nil {
-		return nil
-	}
 	var out []string
-	if err := json.Unmarshal(body, &out); err != nil {
+	if !state.Load(&out, state.Queries) {
 		return nil
 	}
 	return out
 }
 
 func SaveQueryHistory(h []string) error {
-	body, err := json.Marshal(h)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(queryHistoryPath(), body, 0644)
+	return state.Save(h, state.Queries)
 }
 
 // RememberQuery adds a query to the history, most recent last. Running the

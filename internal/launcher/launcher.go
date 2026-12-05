@@ -24,13 +24,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-
-	"ttr/internal/paths"
+	"ttr/internal/state"
 )
-
-// markerFile, in the state directory, says a launcher was made, and for
-// which binary.
-const markerFile = "launcher"
 
 // Path is where this system's launcher goes, whether or not it is there.
 // Empty on a system with no launcher to put Tutor in.
@@ -70,7 +65,7 @@ func Install(exe string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(markerPath(), []byte(exe+"\n"), 0644)
+	return state.WriteFile(state.Launcher, []byte(exe+"\n"))
 }
 
 // Remove takes the launcher away. Its marker stays, so it isn't made again
@@ -109,7 +104,7 @@ func firstRun(exe string) string {
 		}
 	}
 	if err := Install(exe); err != nil {
-		os.WriteFile(markerPath(), []byte(exe+"\n"), 0644)
+		state.WriteFile(state.Launcher, []byte(exe+"\n"))
 		return "Couldn't add Tutor to the application launcher: " + err.Error()
 	}
 	if made {
@@ -147,7 +142,9 @@ func graphical() bool {
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 }
 
-func markerPath() string { return filepath.Join(paths.State(), markerFile) }
+// markerPath, in the state directory, says a launcher was made, and for
+// which binary.
+func markerPath() string { return state.Path(state.Launcher) }
 
 // ── Linux ───────────────────────────────────────────────────────
 

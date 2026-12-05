@@ -8,7 +8,7 @@ import (
 
 	"ttr/internal/deck"
 	"ttr/internal/mtg"
-	"ttr/internal/paths"
+	"ttr/internal/state"
 	"ttr/internal/stats"
 )
 
@@ -188,7 +188,7 @@ func TestTTMovesOnlyTheTagsNamed(t *testing.T) {
 func TestPinnedListsFromBeforeTheRenameAreStillPinned(t *testing.T) {
 	resetDecks(t)
 	withPinned(t, "ramp-cards", "name: ramp-cards\n[mainboard]\n1 Sol Ring [ramp]\n")
-	old := filepath.Join(paths.State(), oldPinnedFile)
+	old := state.Path(state.TagLists)
 	os.MkdirAll(filepath.Dir(old), 0755)
 	if err := os.WriteFile(old, []byte(`["ramp-cards"]`), 0644); err != nil {
 		t.Fatal(err)

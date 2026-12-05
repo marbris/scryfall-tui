@@ -1,16 +1,11 @@
 package ui
 
 import (
-	"encoding/json"
-	"errors"
 	"math/rand/v2"
-	"os"
-	"path/filepath"
 	"time"
+	"ttr/internal/state"
 
 	tea "github.com/charmbracelet/bubbletea"
-
-	"ttr/internal/paths"
 )
 
 // Sharing the editing deck between ttrs.
@@ -24,32 +19,18 @@ import (
 // shared. The switch is a file of its own, so it is on or off for every ttr
 // at once.
 
-const (
-	shareFile   = "share-editing"
-	editingFile = "editing.json"
-)
-
-func shareSwitchPath() string { return filepath.Join(paths.State(), shareFile) }
-func sharedPath() string      { return filepath.Join(paths.State(), editingFile) }
+func shareSwitchPath() string { return state.Path(state.ShareEditing) }
+func sharedPath() string      { return state.Path(state.Editing) }
 
 // sharingEditing reports whether the switch is on.
-func sharingEditing() bool {
-	_, err := os.Stat(shareSwitchPath())
-	return err == nil
-}
+func sharingEditing() bool { return state.Exists(state.ShareEditing) }
 
 // setSharingEditing turns the switch on or off.
 func setSharingEditing(on bool) error {
 	if !on {
-		if err := os.Remove(shareSwitchPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
+		return state.Remove(state.ShareEditing)
 	}
-	if err := os.MkdirAll(paths.State(), 0755); err != nil {
-		return err
-	}
-	return os.WriteFile(shareSwitchPath(), nil, 0644)
+	return state.WriteFile(state.ShareEditing, nil)
 }
 
 // sharedEditing is what editing.json holds: the deck, which ttr chose it,
@@ -66,35 +47,13 @@ func newInstanceID() uint64 { return rand.Uint64() | 1 }
 
 func readShared() (sharedEditing, bool) {
 	var s sharedEditing
-	body, err := os.ReadFile(sharedPath())
-	if err != nil || json.Unmarshal(body, &s) != nil || s.Slug == "" {
+	if !state.Load(&s, state.Editing) || s.Slug == "" {
 		return s, false
 	}
 	return s, true
 }
 
-func writeShared(s sharedEditing) error {
-	body, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(paths.State(), 0755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(paths.State(), editingFile+"-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(body); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), sharedPath())
-}
+func writeShared(s sharedEditing) error { return state.Save(s, state.Editing) }
 
 // editingSlug is the slug of the deck being edited, or "".
 func (m Model) editingSlug() string {

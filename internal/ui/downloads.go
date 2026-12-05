@@ -1,16 +1,12 @@
 package ui
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/cardstore"
 	"ttr/internal/catalog"
-	"ttr/internal/paths"
 	"ttr/internal/rulings"
+	"ttr/internal/state"
 	"ttr/internal/tagger"
 )
 
@@ -61,21 +57,15 @@ var downloads = []download{
 	},
 }
 
-const downloadsFile = "downloads.json"
-
-func downloadsPath() string { return filepath.Join(paths.State(), downloadsFile) }
+func downloadsPath() string { return state.Path(state.Downloads) }
 
 // downloadsOff is the downloads turned off, by name.
 func downloadsOff() map[string]bool {
 	off := map[string]bool{}
-	body, err := os.ReadFile(downloadsPath())
-	if err != nil {
-		return off
-	}
 	var saved struct {
 		Off []string `json:"off"`
 	}
-	if json.Unmarshal(body, &saved) != nil {
+	if !state.Load(&saved, state.Downloads) {
 		return off
 	}
 	for _, n := range saved.Off {
@@ -93,12 +83,7 @@ func saveDownloadsOff(off map[string]bool) {
 			saved.Off = append(saved.Off, d.name)
 		}
 	}
-	body, err := json.MarshalIndent(saved, "", "  ")
-	if err != nil {
-		return
-	}
-	os.MkdirAll(filepath.Dir(downloadsPath()), 0755)
-	os.WriteFile(downloadsPath(), body, 0644)
+	state.Save(saved, state.Downloads)
 }
 
 // downloadLoads is the loading of every download that's on, for the start.

@@ -1,13 +1,10 @@
 package cache
 
 import (
-	"encoding/json"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
-
-	"ttr/internal/paths"
+	"ttr/internal/state"
 )
 
 // Refreshing the kinds that are fetched a card or a set at a time —
@@ -19,22 +16,18 @@ import (
 // The marks are kept in the state dir, not the cache, so clearing the cache
 // doesn't take them with it — though then there is nothing left to be due.
 
-const dueFile = "refresh.json"
-
 var (
 	dueMu    sync.Mutex
 	dueMarks map[string]int64 // read once: by kind, in Unix nanoseconds
 )
-
-func duePath() string { return filepath.Join(paths.State(), dueFile) }
 
 func loadDue() map[string]int64 {
 	if dueMarks != nil {
 		return dueMarks
 	}
 	dueMarks = map[string]int64{}
-	if body, err := os.ReadFile(duePath()); err == nil {
-		json.Unmarshal(body, &dueMarks)
+	if !state.Load(&dueMarks, state.Refresh) || dueMarks == nil {
+		dueMarks = map[string]int64{}
 	}
 	return dueMarks
 }
@@ -45,14 +38,7 @@ func MarkDue(kind string) error {
 	defer dueMu.Unlock()
 	marks := loadDue()
 	marks[kind] = time.Now().UnixNano()
-	body, err := json.MarshalIndent(marks, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(duePath()), 0755); err != nil {
-		return err
-	}
-	return os.WriteFile(duePath(), body, 0644)
+	return state.Save(marks, state.Refresh)
 }
 
 // coarse is how far a file's time can lag the clock. The kernel stamps files

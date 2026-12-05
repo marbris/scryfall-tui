@@ -1,13 +1,10 @@
 package ui
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"sync"
 
 	"ttr/internal/mtg"
-	"ttr/internal/paths"
+	"ttr/internal/state"
 )
 
 // The printing you chose for a card.
@@ -22,8 +19,6 @@ import (
 // as the chosen printing's Scryfall id. A choice whose printing has gone
 // from the card's list is passed over, and the card's own printing shown.
 
-const chosenFile = "printings.json"
-
 // chosenPrintings is every choice made. Read on first use; the printings
 // are worked out off the main loop, hence the lock.
 var chosenPrintings struct {
@@ -32,7 +27,7 @@ var chosenPrintings struct {
 	ids    map[string]string
 }
 
-func chosenPath() string { return filepath.Join(paths.State(), chosenFile) }
+func chosenPath() string { return state.Path(state.Printings) }
 
 // chosenFor is the printing chosen for a card, or "".
 func chosenFor(key string) string {
@@ -51,12 +46,7 @@ func choose(key, id string) {
 		return
 	}
 	chosenPrintings.ids[key] = id
-	body, err := json.Marshal(chosenPrintings.ids)
-	if err != nil {
-		return
-	}
-	os.MkdirAll(filepath.Dir(chosenPath()), 0755)
-	os.WriteFile(chosenPath(), body, 0644)
+	state.Save(chosenPrintings.ids, state.Printings)
 }
 
 // loadChosen reads the choices, once. The caller holds the lock.
@@ -66,8 +56,8 @@ func loadChosen() {
 	}
 	chosenPrintings.loaded = true
 	chosenPrintings.ids = map[string]string{}
-	if body, err := os.ReadFile(chosenPath()); err == nil {
-		json.Unmarshal(body, &chosenPrintings.ids)
+	if !state.Load(&chosenPrintings.ids, state.Printings) || chosenPrintings.ids == nil {
+		chosenPrintings.ids = map[string]string{}
 	}
 }
 

@@ -1,16 +1,13 @@
 package ui
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"sort"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/deck"
-	"ttr/internal/paths"
 	"ttr/internal/scryfall"
+	"ttr/internal/state"
 	"ttr/internal/stats"
 )
 
@@ -25,8 +22,6 @@ import (
 // Only things that will still be there tomorrow are recorded. A deck browsed
 // off Moxfield isn't yours and might be gone; a search can always be run
 // again, which is why it is the query that's kept and not its results.
-
-const sessionFile = "session.json"
 
 type panelSession struct {
 	Kind string `json:"kind"`
@@ -99,15 +94,11 @@ type session struct {
 	Stats statsSession `json:"stats,omitempty"`
 }
 
-func sessionPath() string { return filepath.Join(paths.State(), sessionFile) }
+func sessionPath() string { return state.Path(state.Session) }
 
 func loadSession() session {
 	var s session
-	body, err := os.ReadFile(sessionPath())
-	if err != nil {
-		return session{Editing: -1}
-	}
-	if json.Unmarshal(body, &s) != nil {
+	if !state.Load(&s, state.Session) {
 		return session{Editing: -1}
 	}
 	return s
@@ -188,11 +179,7 @@ func (m Model) saveSession() {
 		s.Panels = append(s.Panels, ps)
 	}
 
-	body, err := json.Marshal(s)
-	if err != nil {
-		return
-	}
-	os.WriteFile(sessionPath(), body, 0644)
+	state.Save(s, state.Session)
 }
 
 // restore reopens what was there. Each panel that needs fetching hands back
