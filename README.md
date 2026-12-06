@@ -136,6 +136,11 @@ and the rest of the query still runs. `alt+enter` sends the query to Scryfall in
 and `ctrl+r` choose the order, and the first 1,000 cards are kept; the header says how many
 matched.
 
+`ctag:` uses a filter you kept as a tag (see [Filters as tags](#filters-as-tags)): it is searched
+as the filter it keeps, so with `ramp` kept as `otag:ramp -t:land -o:gold -o:treasure mv<=4`,
+`ctag:ramp c:g` finds green ramp of four or less. `tab` after `ctag:` or `otag:` completes the
+name. A tag kept with statistics categories can't be searched, and is named along the bottom.
+
 Until the first download has landed, or with it turned off in the settings, searches go to
 Scryfall. A card newer than the last download is still found when a deck names it: decks look up
 what the download doesn't have on Scryfall.
@@ -256,8 +261,8 @@ A filter you use often can be kept as a tag. Filter a list with `/`, the statist
 It then sits among the tags in every list, in a color of its own, counting the cards the filter
 would keep, and it follows your edits as you make them. Its filter shows under it when it's
 highlighted in the statistics, the info panel lists it with the card's tags, and `F` and the
-statistics filter by it like any other tag, as does `ctag:"real ramp"` in `/` (a filter kept as a
-tag can use one too). Keeping a filter under a name you've used replaces it; `ctrl+t` on its row in
+statistics filter by it like any other tag, as does `ctag:"real ramp"` in `/` and in a search (a
+filter kept as a tag can use one too). Keeping a filter under a name you've used replaces it; `ctrl+t` on its row in
 the statistics takes it out. Every one is listed in the `global tags` folder of the lists panel,
 with its filter in the info panel, and `d` there takes it out too, even one that counts nothing in
 the lists you have open. Nothing is written into your lists.
