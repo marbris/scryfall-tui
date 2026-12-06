@@ -14,9 +14,10 @@
 // like a keyword but isn't one Tutor knows is plain text too, and Unknown
 // names it, so a search can offer to ask Scryfall instead.
 //
-// ctag: is a computed tag, a filter the ui keeps under a name. Only a card in
-// a list can have one, so it narrows a list and a search leaves it out, as
-// a word it couldn't read.
+// ctag: is a computed tag, a filter the ui keeps under a name. In a list it
+// asks the ui (Computed) about the card. A search has no card to ask about,
+// so the ui writes each ctag: out as its filter first (Expand); one left in
+// a search is a word it couldn't read.
 package query
 
 import (

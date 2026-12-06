@@ -159,14 +159,6 @@ func (m *Model) complete(comp **tagCompletion, value string, set func(string) st
 // otagFields are the search keywords that take an oracle tag.
 var otagFields = []string{"otag:", "oracletag:", "function:"}
 
-// otagWord splits a Scryfall query whose last word is an oracle tag being
-// typed — otag:remo, -otag:ra, (function:card- — into what comes before
-// the tag's name and the name so far.
-func otagWord(value string) (before, word string, ok bool) {
-	before, word, _, ok = fieldWord(value, otagFields)
-	return before, word, ok
-}
-
 // fieldWord splits a query whose last word is one of fields being typed —
 // tag:ra, -ctag:"real, (otag:remo — into what comes before the value, the
 // value so far, and the field it is.
@@ -240,10 +232,7 @@ func (m *Model) completeInFilter(p *panel, delta int) {
 			sort.Strings(known)
 		}
 	case "ctag:":
-		for _, t := range globalTags.ctags {
-			known = append(known, quoteName(t.Name))
-		}
-		sort.Strings(known)
+		known = ctagNames()
 		if len(known) == 0 {
 			m.notice = "no computed tags yet: T f keeps a filter as one"
 			return
@@ -271,27 +260,48 @@ func quoteName(name string) string {
 	return name
 }
 
+// searchFields are the search bar's keywords that tab completes.
+var searchFields = append([]string{"ctag:"}, otagFields...)
+
 // canCompleteOtag reports whether tab in the search bar would complete an
-// oracle tag rather than change the bar's target.
+// oracle tag or a computed tag rather than change the bar's target.
 func (m Model) canCompleteOtag(p *panel) bool {
-	if p.kind != KindFind || tagger.Current() == nil {
+	if p.kind != KindFind {
 		return false
 	}
-	_, _, ok := otagWord(p.search.Value())
-	return ok
+	_, _, field, ok := fieldWord(p.search.Value(), searchFields)
+	if field == "ctag:" {
+		return ok && len(globalTags.ctags) > 0
+	}
+	return ok && tagger.Current() != nil
 }
 
-// completeOtag is tab in the search bar, on an otag: word: the tag's name
-// finished from Scryfall Tagger's tags.
+// completeOtag is tab in the search bar, on an otag: word, the tag's name
+// finished from Scryfall Tagger's tags, or on a ctag: word, from the
+// computed tags.
 func (m *Model) completeOtag(p *panel, delta int) {
 	value := p.search.Value()
-	before, word, _ := otagWord(value)
+	before, word, field, _ := fieldWord(value, searchFields)
 	set := func(s string) string {
 		p.search.SetValue(s)
 		p.search.CursorEnd()
 		return p.search.Value()
 	}
-	m.complete(&p.otagComp, value, set, delta, before, word, tagger.Current().Labels(""))
+	known := ctagNames()
+	if field != "ctag:" {
+		known = tagger.Current().Labels("")
+	}
+	m.complete(&p.otagComp, value, set, delta, before, word, known)
+}
+
+// ctagNames is the computed tags' names as a query writes them, sorted.
+func ctagNames() []string {
+	var known []string
+	for _, t := range globalTags.ctags {
+		known = append(known, quoteName(t.Name))
+	}
+	sort.Strings(known)
+	return known
 }
 
 // setAsk replaces what the prompt holds, the cursor at the end of it.

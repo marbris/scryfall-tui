@@ -50,13 +50,17 @@ type searchDoneMsg struct {
 	// that it couldn't read.
 	local   bool
 	unknown []string
+	// note is what the search says about the ctag: words it left out.
+	note string
 }
 
-// runLocalSearch searches the cards on disk, off the main thread.
-func runLocalSearch(s *cardstore.Store, panelID int, q, order, dir string) tea.Cmd {
+// runLocalSearch searches the cards on disk, off the main thread. q is the
+// query as typed, which the answer is filed under; asked is what is
+// searched, its ctag: words written out (searchable).
+func runLocalSearch(s *cardstore.Store, panelID int, q, asked, note, order, dir string) tea.Cmd {
 	return func() tea.Msg {
-		cards, total, unknown, err := searchStore(s, q, order, dir, maxLocal)
-		msg := searchDoneMsg{panel: panelID, query: q, cards: cards, total: total, local: true, unknown: unknown, err: err}
+		cards, total, unknown, err := searchStore(s, asked, order, dir, maxLocal)
+		msg := searchDoneMsg{panel: panelID, query: q, cards: cards, total: total, local: true, unknown: unknown, err: err, note: note}
 		if err == nil && total == 0 {
 			msg.err = fetch.NotFound{}
 		}
@@ -87,12 +91,13 @@ func searchStore(s *cardstore.Store, q, order, dir string, limit int) ([]deck.Ca
 	return cards, total, parsed.Unknown(), nil
 }
 
-// runSearch asks Scryfall, off the main thread.
-func runSearch(panelID int, query, order, dir string) tea.Cmd {
+// runSearch asks Scryfall, off the main thread, as runLocalSearch does
+// the cards on disk.
+func runSearch(panelID int, query, asked, note, order, dir string) tea.Cmd {
 	return func() tea.Msg {
-		cards, total, err := scryfall.Search(query, order, dir, maxResults)
+		cards, total, err := scryfall.Search(asked, order, dir, maxResults)
 		if err != nil {
-			return searchDoneMsg{panel: panelID, query: query, err: err}
+			return searchDoneMsg{panel: panelID, query: query, err: err, note: note}
 		}
 
 		// A search result is a deck card with no quantity and no tags,
@@ -101,7 +106,7 @@ func runSearch(panelID int, query, order, dir string) tea.Cmd {
 		for i, c := range cards {
 			out[i] = deck.Card{Card: c}
 		}
-		return searchDoneMsg{panel: panelID, query: query, cards: out, total: total}
+		return searchDoneMsg{panel: panelID, query: query, cards: out, total: total, note: note}
 	}
 }
 
@@ -136,10 +141,49 @@ func (m *Model) search(p *panel, askScryfall bool) tea.Cmd {
 
 // runSearch sends the search in the panel's bar.
 func (p *panel) runSearch(askScryfall bool) tea.Cmd {
+	asked, note := searchable(p.title)
 	if s := cardstore.Current(); s != nil && !askScryfall {
-		return runLocalSearch(s, p.id, p.title, p.queryOrder(), p.queryDirection())
+		return runLocalSearch(s, p.id, p.title, asked, note, p.queryOrder(), p.queryDirection())
 	}
-	return runSearch(p.id, p.title, p.queryOrder(), p.queryDirection())
+	return runSearch(p.id, p.title, asked, note, p.queryOrder(), p.queryDirection())
+}
+
+// searchable is a search with its ctag: words written out as the filters
+// the computed tags keep (query.Expand), and what to say about the ones it
+// left out: a tag kept with statistics categories, which are tests on a
+// card in a list rather than query text, or a name that isn't a computed
+// tag. It reads the computed tags, so it runs on the main loop, before the
+// search goes off it.
+func searchable(q string) (string, string) {
+	asked, left := query.Expand(q, func(name string) (string, bool) {
+		t := globalTags.ctag(name)
+		if t == nil || t.loops || len(t.Stats) > 0 || strings.TrimSpace(t.Query) == "" {
+			return "", false
+		}
+		return t.Query, true
+	})
+	var stats, missing []string
+	seen := map[string]bool{}
+	for _, name := range left {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		w := "“ctag:" + name + "”"
+		if globalTags.ctag(name) != nil {
+			stats = append(stats, w)
+		} else {
+			missing = append(missing, w)
+		}
+	}
+	var notes []string
+	if len(stats) > 0 {
+		notes = append(notes, strings.Join(stats, ", ")+" left out: a search can't use statistics categories")
+	}
+	if len(missing) > 0 {
+		notes = append(notes, strings.Join(missing, ", ")+" left out: no such computed tag")
+	}
+	return asked, strings.Join(notes, " · ")
 }
 
 // searchesWaiting sends the searches that waited for the cards on disk, to
@@ -184,6 +228,9 @@ func (m Model) handleSearchDone(msg searchDoneMsg) (tea.Model, tea.Cmd) {
 	p.loading = false
 	if len(msg.unknown) > 0 {
 		m.notice = unknownNotice(msg.unknown)
+	}
+	if msg.note != "" {
+		m.notice = strings.TrimPrefix(m.notice+" · "+msg.note, " · ")
 	}
 	if msg.err != nil {
 		// The orders outlive a failed search too, so the next one that

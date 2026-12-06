@@ -1,6 +1,7 @@
 package query
 
 import (
+	"strings"
 	"testing"
 
 	"ttr/internal/cardstore"
@@ -142,5 +143,30 @@ func TestCtagAsksTheUIAndASearchLeavesItOut(t *testing.T) {
 	Computed = nil
 	if Parse("ctag:x").Match(all["ring"]) {
 		t.Error("ctag: matched with nothing to ask")
+	}
+}
+
+func TestExpandWritesCtagOutAsItsFilter(t *testing.T) {
+	kept := map[string]string{
+		"ramp":      "otag:ramp -t:land -o:gold mv<=4",
+		"real ramp": "ctag:ramp -o:treasure",
+		"loop":      "ctag:loop t:artifact",
+	}
+	filter := func(name string) (string, bool) {
+		f, ok := kept[name]
+		return f, ok
+	}
+	for _, tc := range []struct{ in, out, left string }{
+		{"ctag:ramp t:creature", "(otag:ramp -t:land -o:gold mv<=4) t:creature", ""},
+		{`-ctag:"Real Ramp" or t:instant`, "-((otag:ramp -t:land -o:gold mv<=4) -o:treasure) or t:instant", ""},
+		{"(t:elf ctag=ramp)", "(t:elf (otag:ramp -t:land -o:gold mv<=4))", ""},
+		{"t:elf ctag:nothing", "t:elf ", "nothing"},
+		{"ctag:loop", "(t:artifact)", "loop"},
+		{"Circle of Protection: Red", "Circle of Protection: Red", ""},
+	} {
+		out, left := Expand(tc.in, filter)
+		if out != tc.out || strings.Join(left, ",") != tc.left {
+			t.Errorf("Expand(%q) = %q, left %v; want %q, left %q", tc.in, out, left, tc.out, tc.left)
+		}
 	}
 }
