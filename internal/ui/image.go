@@ -775,7 +775,8 @@ func (m Model) infoImageLines(width int) []string {
 
 	if l := m.ws.current().cardsView(); l != nil {
 		if dc, ok := l.current(); ok {
-			lines = append(lines, cardMeta(effective(dc, l.lenderKey()), p, width, l.rulings[dc.Card.ID], l.rulingErr[dc.Card.ID], nil)...)
+			c := effective(dc, l.lenderKey())
+			lines = append(lines, cardMeta(c, p, width, l.rulings[dc.Card.ID], l.rulingErr[dc.Card.ID], l.pick.view(c, l.statFilter))...)
 		}
 	}
 	return lines

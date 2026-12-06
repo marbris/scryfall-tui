@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"ttr/internal/deck"
 	"ttr/internal/mtg"
 	"ttr/internal/stats"
@@ -163,5 +164,62 @@ func TestWhilePickingOnlyThePickersKeysAreOffered(t *testing.T) {
 	m = drive(m, "esc", "?", "F")
 	if view := stripANSI(m.View()); !strings.Contains(view, "next/prev tag") {
 		t.Errorf("the picker's keys are hidden without ?:\n%s", view)
+	}
+}
+
+func TestFInThePrintingViewWalksTheTagsUnderThePicture(t *testing.T) {
+	// gx keeps the card's tags under its picture, so F picks them there as
+	// it does under the card's text, instead of doing nothing.
+	m := printingView(t, 160)
+	l := m.ws.current().cardsView()
+	l.all[0].Tags = []string{"ramp", "rock"}
+	l.refresh()
+	if m.info.shows(m.ws.current()) != infoImage {
+		t.Fatal("not in the printing view, so the test proves nothing")
+	}
+	if !strings.Contains(fmt.Sprint(m.hintGroups()), "filter by a tag of this card") {
+		t.Error("F isn't offered under a picture")
+	}
+	before := stripANSI(m.View())
+	m = drive(m, "F")
+	if l.pick == nil {
+		t.Fatal("F did nothing in the printing view")
+	}
+	if m.info.mode != infoImage {
+		t.Error("F left the printing view")
+	}
+	view := stripANSI(m.View())
+	for _, want := range []string{"pick a tag to filter by", "next/prev tag", "ramp"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("%q missing while picking under the picture:\n%s", want, view)
+		}
+	}
+	if strings.Contains(before, "ramp") {
+		t.Log("the tags were in view before F; the scrolling isn't exercised")
+	}
+	m = drive(m, "l", "a")
+	if !l.statFilter.Has(stats.NamedTagRow("rock")) {
+		t.Errorf("l a under the picture filtered by %s, want rock", l.statFilter)
+	}
+	if m = drive(m, "esc"); l.pick != nil || m.info.mode != infoImage {
+		t.Errorf("esc: picker %v, info %v; want it away and the picture still up", l.pick, m.info.mode)
+	}
+}
+
+func TestThePickerScrollsItsTagIntoView(t *testing.T) {
+	// A short column under a tall picture: the tags are below the fold until F
+	// brings the highlighted one up.
+	m := printingView(t, 160)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 160, Height: 22})
+	m = next.(Model)
+	l := m.ws.current().cardsView()
+	l.all[0].Tags = []string{"zz-first-tag"}
+	l.refresh()
+	if strings.Contains(stripANSI(m.View()), "zz-first-tag") {
+		t.Fatal("the tag is in view before F, so the test proves nothing")
+	}
+	m = drive(m, "F")
+	if view := stripANSI(m.View()); !strings.Contains(view, "zz-first-tag") {
+		t.Errorf("the highlighted tag isn't in view after F:\n%s", view)
 	}
 }

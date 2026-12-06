@@ -407,7 +407,8 @@ pictures of every card in the list, so walking through it is instant. Pictures a
 terminal in kitty, Ghostty and WezTerm. In other terminals `gx` opens the card in your browser.
 
 `F` filters the list by one of the card's tags. It highlights the first of the card's tags in the
-info panel, your own, the global ones and Scryfall Tagger's. `h` `l` move along them, and `a` `o` `n`
+info panel, your own, the global ones and Scryfall Tagger's, under the card's text or under its
+picture in `gx`. `h` `l` move along them, and `a` `o` `n`
 add the highlighted one to the list's filter with AND, OR or NOT (the same key again takes it out).
 `esc` finishes. It's the same filter the statistics build, so they show it too.
 

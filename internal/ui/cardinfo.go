@@ -377,11 +377,14 @@ func cardMeta(c deck.Card, p mtg.Card, width int, rulings []mtg.Ruling, rulingsE
 	tagPieces := func(tags []string, style lipgloss.Style, row func(string) stats.Row) []string {
 		var parts []string
 		for _, tag := range tags {
-			st, mark := style, ""
+			st, mark, found := style, "", ""
 			if pick != nil {
 				r := row(tag)
 				if pick.index(r) == pick.at {
 					st = st.Reverse(true).Bold(true)
+					if pick.locate {
+						found = pickMark
+					}
 				}
 				if m := statMark(pick.expr, r); m != " " {
 					mark = m
@@ -393,7 +396,7 @@ func cardMeta(c deck.Card, p mtg.Card, width int, rulings []mtg.Ruling, rulingsE
 				} else {
 					piece = st.Render(piece)
 				}
-				parts = append(parts, piece)
+				parts = append(parts, piece+found)
 			}
 		}
 		return parts

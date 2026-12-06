@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"ttr/internal/deck"
 	"ttr/internal/keymap"
 	"ttr/internal/stats"
@@ -10,8 +12,9 @@ import (
 // F: filtering by a tag picked off the card.
 //
 // The information panel is read, never focused, so its tags can't be
-// clicked on. F puts a highlight on the first of them instead, and while it
-// is up the keys are the picker's: the moving keys walk the card's tags —
+// clicked on. F puts a highlight on the first of them instead — under the
+// card's text, or under its picture in gx, which shows the same tags — and
+// while it is up the keys are the picker's: the moving keys walk the card's tags —
 // yours, the global tags, then Scryfall Tagger's — and a, o and n add the
 // highlighted one to the list's filter with AND, OR or NOT. It is the same
 // filter the statistics build, so their column marks it, and the same key
@@ -22,7 +25,14 @@ import (
 type tagPick struct {
 	card string
 	at   int
+	// locate has the next drawing mark the highlighted tag with pickMark,
+	// so scrollToPick can find its line whatever the colours.
+	locate bool
 }
+
+// pickMark is the zero-width mark a locating drawing puts on the
+// highlighted tag.
+const pickMark = "\u200b"
 
 // pickRows are the tags F walks on a card, in the order the card view
 // draws them: its own, the global tags', then Scryfall Tagger's. An otag
@@ -53,11 +63,14 @@ func pickRows(c deck.Card) []stats.Row {
 }
 
 // pickable is the list F would pick on, and the card under its cursor:
-// only with the card itself on show (not a picture or a history) and a tag
-// on it to pick.
+// only with the card's tags on show (its text, or its picture in gx, not a
+// history) and a tag on it to pick.
 func (m Model) pickable() (*cardList, deck.Card, bool) {
 	p := m.ws.current()
-	if p == nil || m.info.shows(p) != infoCard {
+	if p == nil {
+		return nil, deck.Card{}, false
+	}
+	if shows := m.info.shows(p); shows != infoCard && shows != infoImage {
 		return nil, deck.Card{}, false
 	}
 	l := p.cardsView()
@@ -82,6 +95,31 @@ func (m *Model) startPick() {
 		return
 	}
 	l.pick = &tagPick{card: c.Card.Name}
+	m.scrollToPick()
+}
+
+// scrollToPick brings the highlighted tag into the card column's view. In
+// gx the picture can fill the column and leave the tags below it, where a
+// highlight walking them couldn't be seen. Its line is the one
+// drawn with pickMark on the highlighted tag.
+func (m *Model) scrollToPick() {
+	l := m.picking()
+	if l == nil {
+		return
+	}
+	inner, room, _, ok := m.infoSpan()
+	if !ok {
+		return
+	}
+	l.pick.locate = true
+	lines := m.infoContent(inner)
+	l.pick.locate = false
+	for i, line := range lines {
+		if strings.Contains(line, pickMark) {
+			m.info.offset = scrollTo(i, m.info.offset, room, len(lines))
+			return
+		}
+	}
 }
 
 // picking is the list with the picker up, if there is one.
@@ -142,9 +180,10 @@ func (m *Model) pickKey(l *cardList, key string) {
 // pickView is what the card view needs to draw the picker: which tag is
 // highlighted, and the filter, to mark the ones in it. nil draws no picker.
 type pickView struct {
-	at   int
-	rows []stats.Row
-	expr stats.Expr
+	at     int
+	rows   []stats.Row
+	expr   stats.Expr
+	locate bool // mark the highlighted tag with pickMark
 }
 
 // view is the picker as the card c draws it, or nil when it isn't up on c.
@@ -156,7 +195,7 @@ func (p *tagPick) view(c deck.Card, expr stats.Expr) *pickView {
 	if len(rows) == 0 {
 		return nil
 	}
-	return &pickView{at: minInt(p.at, len(rows)-1), rows: rows, expr: expr}
+	return &pickView{at: minInt(p.at, len(rows)-1), rows: rows, expr: expr, locate: p.locate}
 }
 
 // index is where a tag sits among the picker's rows, or -1.

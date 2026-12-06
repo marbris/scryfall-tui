@@ -162,6 +162,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.tryQuit()
 		}
 		m.pickKey(l, key)
+		m.scrollToPick()
 		return m, nil
 	}
 
