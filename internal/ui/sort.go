@@ -304,22 +304,37 @@ func lessFor(spec sortSpec) func(a, b deck.Card) bool {
 // bottom whichever way the order runs: turning a list round is for reading
 // it from the other end, not for bringing the blanks to the top.
 func keyCmp(s cardSort, desc bool, members map[string]membership, a, b deck.Card) int {
-	va, oka := sortKey(s, members, a)
-	vb, okb := sortKey(s, members, b)
-	if oka != okb {
-		if oka {
+	return cmpKeys(s, desc, keyOf(s, members, a), keyOf(s, members, b))
+}
+
+// sortKeyVal is a card's key under one order, taken out of its list so it
+// can be held against the rows of another (space .).
+type sortKeyVal struct {
+	v    float64
+	ok   bool
+	name string
+}
+
+// keyOf is a card's key under s, with members saying where else it is.
+func keyOf(s cardSort, members map[string]membership, dc deck.Card) sortKeyVal {
+	v, ok := sortKey(s, members, dc)
+	return sortKeyVal{v: v, ok: ok, name: dc.Card.Name}
+}
+
+// cmpKeys is keyCmp over keys already taken.
+func cmpKeys(s cardSort, desc bool, a, b sortKeyVal) int {
+	if a.ok != b.ok {
+		if a.ok {
 			return -1
 		}
 		return 1
 	}
+	var c int
 	if s == sortName {
-		c := strings.Compare(a.Card.Name, b.Card.Name)
-		if desc {
-			return -c
-		}
-		return c
+		c = strings.Compare(a.name, b.name)
+	} else {
+		c = cmpFloat(a.v, b.v)
 	}
-	c := cmpFloat(va, vb)
 	if desc {
 		return -c
 	}

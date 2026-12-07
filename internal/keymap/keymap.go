@@ -164,6 +164,7 @@ const (
 	LeaderOnly      Action = "only"
 	LeaderLendTags  Action = "lend-tags"
 	LeaderGoldfish  Action = "goldfish"
+	LeaderAlignSort Action = "align-sorts"
 
 	GotoTop      Action = "top"
 	GotoEditing  Action = "editing"
@@ -353,6 +354,7 @@ var defaults = []binding{
 	{Leader, LeaderOnly, k("o")},
 	{Leader, LeaderLendTags, k("t")},
 	{Leader, LeaderGoldfish, k("g")},
+	{Leader, LeaderAlignSort, k(".")},
 
 	{Goto, GotoTop, k("g")},
 	{Goto, GotoEditing, k("d")},

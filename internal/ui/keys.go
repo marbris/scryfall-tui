@@ -40,15 +40,16 @@ var leaderMenu = []leaderCmd{
 	{keymap.LeaderFind, "find", func(m *Model) { m.ws.open(KindFind) }},
 	{keymap.LeaderDecks, "decks", nil}, // opens the list and checks it, so it needs a command
 	{keymap.LeaderRules, "rules", nil}, // needs a command, so it is run below
-	{keymap.LeaderCopy, "copy panel", func(m *Model) { m.copyPanel() }},
-	{keymap.LeaderSync, "git push", nil},              // hands back a command, so it is run below
-	{keymap.LeaderCommitAll, "commit all lists", nil}, // so does this
+	{keymap.LeaderCopy, "copy", func(m *Model) { m.copyPanel() }},
+	{keymap.LeaderSync, "git push", nil},        // hands back a command, so it is run below
+	{keymap.LeaderCommitAll, "commit all", nil}, // so does this
 	{keymap.LeaderSettings, "settings", func(m *Model) { m.openSettings() }},
 	{keymap.LeaderClose, "close", func(m *Model) { m.ws.close() }},
 	{keymap.LeaderUndoClose, "undo close", func(m *Model) { m.ws.restoreClosed() }},
 	{keymap.LeaderOnly, "only", func(m *Model) { m.ws.only() }},
 	{keymap.LeaderLendTags, "lend tags on/off", func(m *Model) { m.toggleLending() }},
 	{keymap.LeaderGoldfish, "goldfish", func(m *Model) { m.goldfish() }},
+	{keymap.LeaderAlignSort, "sort all", func(m *Model) { m.alignSorts() }},
 }
 
 // handleLeader runs the command a key names. A key that names nothing

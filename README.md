@@ -163,6 +163,10 @@ with the creatures at each cost together. `alt+.` and `alt+,` reverse them.
 The *inclusion* sort puts the cards already in your editing list first, then the ones in another
 list on screen, then the rest.
 
+`space .` sorts every other list on screen the way this one is sorted, and takes each to the same
+place: on a 1-mana creature, sorted by mana value and then type, every list scrolls to its first
+1-mana creature (or to what would come after one).
+
 ![A search sorted by mana value and then by type, names colored by type](screenshots/sorts.png)
 
 ## Git version control
@@ -619,6 +623,7 @@ library keeps its order.
 | `.` `>` | next / previous first sort |
 | `,` `<` | next / previous second sort |
 | `alt+.` `alt+,` | reverse the first / second sort |
+| `space .` | sort every other list like this one, at the same place |
 | `i` | edit the search; on your own list, add a card (`tab` completes its name) |
 | `v` `V` | select one / select all |
 | `a` `A` | add to the editing list, with the cards' tags / add and tag (see *Tagging*) |
@@ -691,6 +696,7 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `space w` | commit every list with changes |
 | `space s` | sync with the git remote |
 | `space t` | this list lends its tags to the global tags, or stops |
+| `space .` | sort every other list like this one, at the same place |
 
 </details>
 
