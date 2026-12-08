@@ -8,25 +8,34 @@
 ![Platform: Linux · macOS](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-blue)
 ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 
-![A Scryfall search, the deck being built, and the card info panel side by side](screenshots/hero.png)
+![A card search, the deck being built, and the card info panel side by side](screenshots/hero.png)
 
 </div>
 
-## What is this?
+Tutor is a deck-building tool for Magic: The Gathering, made for Commander. It runs in the
+terminal, it's driven by the keyboard, and the command is `ttr`.
 
-Tutor is a deck-building tool for Magic: The Gathering. It runs in the terminal, it's driven by the
-keyboard, and the command is `ttr`.
+I search for cards on Scryfall and build decks on Moxfield, and I'm grateful to the people who make
+them. But working between two web interfaces is a headache, so I made my own deck builder. Here are
+my favorite things about it:
 
-I search for cards on Scryfall and build decks on Moxfield. I'm grateful to the people who make them.
-But working between two web interfaces is a headache, so I made my own deck-building app. Here are my
-favorite things about it:
+- **Search and deck side by side.** Every card and printing is on your machine, so a search takes
+  milliseconds and works offline. `a` puts the highlighted card in the deck, from any panel.
+- **Scryfall Tagger's tags on every card**, and your deck counted by them.
+- **Tags that work for you.** Tag hundreds of cards at once, let a list (your collection, say) lend
+  its tags to every deck, and keep a filter as a tag that follows your edits.
+- **Statistics that filter.** Pick *creature* AND NOT *already-own*, and the deck narrows to those
+  cards with the counts redrawn for them.
+- **Every version kept.** Each deck is a plain text file in git. Bring back any version, and sync to
+  any git host.
+- **The card as printed**, its older artworks and its text over the years, the comprehensive rules
+  it uses, and a goldfish game to test the deck.
+- Keyboard only, one 14 MB binary, and your own theme colors.
 
-- Keyboard only. Card searches and decks sit side by side, and a card goes into the deck with `a`.
-- Every deck is a plain text file in git. Every version is kept, and you can sync them to any git host.
-- You can see the Scryfall Tagger oracle tags of every card, and count your deck by them.
-- Tagging in bulk, and global tags that count in every deck.
-- Filtering a deck by combinations of tags and properties: AND, OR, NOT.
-- Your own theme colors.
+**Contents:** [Why I made it](#why-i-made-it) · [A tour](#a-tour-one-deck-start-to-finish) ·
+[Install](#install) · [How it works](#how-it-works) · [Command line](#command-line) ·
+[Keys](#keys) · [Settings](#settings) · [Size and speed](#size-and-speed) ·
+[Where your files live](#where-your-files-live)
 
 ## Why I made it
 
@@ -80,393 +89,113 @@ That's more than the 63 non-land slots, so the cards have to do several jobs eac
 the deck by tag, and that's all it can do with the tags. I can't ask it which of my ramp cards are
 also creatures, or which cards hold two jobs.
 
-### With Tutor
+With Tutor, the search and the deck sit side by side in one window. The cards already know their
+Scryfall Tagger tags, so I don't tag removal by hand. My own tags go on many cards at once. And the
+statistics answer the questions Moxfield couldn't: open them, pick *creature* AND *ramp*, and the
+deck narrows to those cards.
 
-The Scryfall search and the deck sit side by side in one window. I scroll the search, and the card's
-text, rulings and tags show beside it. `a` puts a card in the deck. When I want the next query, `i`
-edits the search in place, and the deck stays where it is.
+## A tour: one deck, start to finish
 
-The cards already know their Scryfall Tagger tags, so I don't have to tag removal by hand. My own tags
-go on many cards at once. And the statistics panel answers the questions Moxfield couldn't: open it,
-pick *creature* AND *ramp*, and the deck narrows to those cards with the counts redrawn for them.
+These videos follow one deck from start to finish, each picking up where the last one left off: Wizards of
+the Coast's *Draconic Domination* precon (The Ur-Dragon), copied from Moxfield, improved, tagged and
+played. The keys pressed are shown under the picture.
 
-## How it's organized
+### 1. Copy a deck from Moxfield
 
-Tutor is a row of panels, with an info panel on the right that describes whatever is highlighted.
-`h` `l` (or the arrow keys) move between panels, `j` `k` move within one.
+https://github.com/user-attachments/assets/42bd58ef-cabe-4b65-975d-6678ff12f32d
 
-| Keys | Opens |
-| --- | --- |
-| `space d` | your lists: local decks, Moxfield decks, global tags |
-| `space f` | a card search |
-| `space r` | the comprehensive rules |
-| `space n` | a copy of the panel you're in, to sort or filter another way. Two panels on one list stay the same list |
+`space d` opens the lists panel. `i` follows a Moxfield user, here WizardsOfTheCoast and their
+2,187 public decks (Moxfield takes a minute to list that many, cut from the video). `/` finds the
+precon among them, `c` makes a local copy, `r` renames it, and `enter` opens it in a panel of its
+own.
 
-From the lists panel you open a local list in a panel of its own. In a search panel you search
-every card there is and get a list of results.
+### 2. Search beside the deck
 
-One of your local lists is the **editing list**. It has its own border color, and `e` `E` choose
-which one it is. `a` adds the highlighted card to it and `x` removes it, from whichever panel you're
-in, so you can add from a search two panels over. A card brought in from another of your lists comes
-with its tags. If the editing list already has it, it only takes the tags; `a` gives another copy
-only in the editing list itself. Cards that are already in the editing list are marked in the other
-panels.
+https://github.com/user-attachments/assets/57ed6671-c4b2-4ca6-b5d7-d7ee529c8906
 
-`?` shows every key for wherever you are. `space` shows the menu. `q` quits.
+`space f` opens a search: `t:dragon o:dragon`, every dragon that cares about dragons. `.` steps the
+first sort to *inclusion*, which puts the cards already in the deck on top, and `,` makes EDHREC rank
+the second sort. `space .` sorts the deck the same way. Then `a` adds the three most-played dragons
+the deck is missing, `x` takes out the three least-played it has, both without leaving the search, and
+`space w` commits.
 
-![A search panel beside the editing deck, with cards already in the deck marked](screenshots/add-to-deck.png)
+### 3. Tag the cards you own
 
-### Searching
+https://github.com/user-attachments/assets/1339633d-db8f-46af-a72d-51e2547eeec0
 
-Tutor downloads every card and every English printing from Scryfall once a week (about 80 MB,
-67 MB kept on disk) and searches them on your machine. A search takes a few milliseconds and needs
-no connection. It takes a part of Scryfall's syntax, the same as `/` below, and plain words match
-the card's name, as they do on Scryfall:
+The collection is a list too. `e` makes it the **editing list**, the one that `a`, `x` and `t`
+change. `V` selects all 500 cards, and `t` tags them `already-own`. `t` in the lists panel **pins**
+the collection to the global tags, so its tags count in every list, even when it isn't open. Back in
+the deck, `/tag:already-own` finds the 29 cards you already have, though the deck itself was never
+tagged.
 
-```
-t:creature  o:"draw a card"  mv<=3  pow>=4  c:rg  id:gruul  r>=rare  usd<5
-f:commander  kw:flying  set:mh3  otag:ramp  is:commander  !"sol ring"
--t:land  (t:instant or t:sorcery)
-```
+### 4. Tags only you can give
 
-`set:` and `r:` match any printing of a card. `is:commander` is what can be your commander: a
-legendary creature, a Background, a legendary Vehicle or Spacecraft with power, or a card that
-says so. A word Tutor doesn't know, like `a:"rk post"` or `year>2020`, is named along the bottom,
-and the rest of the query still runs. `alt+enter` sends the query to Scryfall instead. `ctrl+o`
-and `ctrl+r` choose the order, and the first 1,000 cards are kept; the header says how many
-matched.
+https://github.com/user-attachments/assets/33bfb2fe-cc46-469f-bad1-35a718bc74f1
 
-`ctag:` uses a filter you kept as a tag (see [Filters as tags](#filters-as-tags)): it is searched
-as the filter it keeps, so with `ramp` kept as `otag:ramp -t:land -o:gold -o:treasure mv<=4`,
-`ctag:ramp c:g` finds green ramp of four or less. `tab` after `ctag:` or `otag:` completes the
-name. A tag kept with statistics categories can't be searched, and is named along the bottom.
+Some things no search can find: which cards win the game, or which one your playgroup will hate.
+`/tempest or valkas or utvara` brings up three finishers, `V` selects them, and `t wincon` tags
+them. `esc` drops the selection. Then `/fractured` and `t gang-will-hate-this` on Fractured
+Identity, and `space w` commits. Tags like these are written into the deck file. For anything a
+search *can* say, like "costs $5 or more", a [filter kept as a tag](#filters-as-tags) is better,
+because it stays right as the deck changes.
 
-Until the first download has landed, or with it turned off in the settings, searches go to
-Scryfall. A card newer than the last download is still found when a deck names it: decks look up
-what the download doesn't have on Scryfall.
+### 5. Scryfall Tagger's tags
 
-### Filtering
+https://github.com/user-attachments/assets/c058db29-3ee1-478a-ae2a-ea681239b51f
 
-`/` narrows the list in front of you as you type. Plain words match the name, the text, the type
-line and the tags. It takes the same syntax as a search, over the cards in the list, and `tag:`
-for your own tags, including the global tags, and `ctag:` for a filter kept as a tag
-(`ctag:"real ramp"`, see below). Anything it doesn't know is matched as plain text. `tab` after
-`tag:`, `ctag:` or `otag:` completes the name.
+`s` opens the statistics: bars for your tags, card types, colors, mana values and more. `ctrl+t` on
+*Land* and *Creature* puts them among the tags. In the Scryfall Tagger group, `removal` opens into
+the tags under it. `ctrl+a` filters the deck by `spot-removal`, and `ctrl+t` keeps it with the tags.
+The same again for `sweeper`.
 
-### Sorting
+### 6. A filter kept as a tag
 
-Every list has two sorts. `.` cycles the first one, which fills the column on the right: mana value,
-color, type, power, toughness, EDHREC rank, price, rarity. `,` cycles the second one, which breaks
-ties and colors the names. Sorted by mana value and then by type, the curve reads from top to bottom
-with the creatures at each cost together. `alt+.` and `alt+,` reverse them.
+https://github.com/user-attachments/assets/a4e51637-bc3e-4a89-9847-855689873aa1
 
-The *inclusion* sort puts the cards already in your editing list first, then the ones in another
-list on screen, then the rest.
+Tagger's `ramp` includes lands and Treasure makers. The `/` filter
+`otag:ramp -t:land -o:treasure -o:gold mv<5` leaves the mana rocks and the land searches, and `T f`
+keeps it as the tag `real-ramp`. It counts in every list and follows your edits. `ctag:real-ramp`
+works in `/` and in a search, so `space f ctag:real-ramp` finds every card in Magic that fits. `a`
+adds Arcane Signet from there, `x` cuts Darksteel Ingot, and `space w` commits.
 
-`space .` sorts every other list on screen the way this one is sorted, and takes each to the same
-place: on a 1-mana creature, sorted by mana value and then type, every list scrolls to its first
-1-mana creature (or to what would come after one).
+### 7. The statistics as a filter
 
-![A search sorted by mana value and then by type, names colored by type](screenshots/sorts.png)
+https://github.com/user-attachments/assets/7534257e-bfe0-476b-a8cd-e24abd72ae3b
 
-## Git version control
+`ctrl+a` on *Creature*, then `ctrl+n` on *already-own*: the creatures you still need to get.
+`ctrl+b` clears the filter. `ctrl+p` on `real-ramp` shows the odds of at least one in the opening
+seven, and again for at least two.
 
-Your whole library is a git repository. Each list is a plain text file, every saved version is kept,
-any version can be brought back, and the library can be synced to a remote like GitHub.
+### 8. The card as printed
 
-`w` commits the active list. `space w` commits every list with changes. Edits are written to the file
-as you make them, so nothing is lost if you forget.
+https://github.com/user-attachments/assets/0396d65e-9baf-4dff-a2fb-2336c9bddc5d
 
-You can have Tutor open in several terminals at once. An edit to a list in one shows in the others
-within a second, and edits to the same list from two of them are merged card by card. If both
-changed the same card, the later edit wins. The same goes for a list edited in a text editor while
-Tutor has it open.
+`gx` shows Sol Ring as printed, in the terminal. `H` and `L` step through older and newer artworks.
+`gv` shows its printed text on every printing, so the errata and wording changes over the years are
+side by side.
 
-To see a list's history:
+### 9. The comprehensive rules
 
-1. `space d` to open the lists panel.
-2. `j` `k` to scroll to the list.
-3. `gv` to see its versions, with the diff of each one in the info panel.
-4. `r` to go back to that version, or `c` to make a copy of it.
+https://github.com/user-attachments/assets/34c44f35-dd8d-4123-83cc-107208aaa26c
 
-![A deck's version history, with the diff of the selected version in the info panel](screenshots/deck-git.png)
+`space r` on Ojutai, Soul of Winter lists the rules the card uses, with the full rule beside each.
+In a new panel, `tab` turns the search into a rules search: `commander tax`.
 
-To sync, make an empty **private** repository on any git host (GitHub, Codeberg, GitLab, your own
-server) and connect it once: in the settings (`space c`), `enter` on *git remote*, or from the shell:
+### 10. Goldfish
 
-```bash
-ttr sync remote git@github.com:you/mtg-decks.git
-```
+https://github.com/user-attachments/assets/63d70a92-16ca-4852-82ce-6238a02682f9
 
-After that, `space s` (or `ttr sync`) pushes your library and pulls in what you changed on another
-machine. If the same list was changed in two places, git reports a conflict for you to resolve. It
-never overwrites one side silently.
+`space g` deals a game: shuffled, seven in hand, the Ur-Dragon in the command zone. `enter` plays a
+card, `n` untaps and draws, `t` taps, `+` adds +1/+1 counters, `m g` moves a card to the graveyard,
+`i treasure` makes a token, `r` turns the top of the library face up, and `u` undoes.
 
-## Moxfield
+### 11. Every version kept
 
-You can browse anyone's public Moxfield decks and make local copies of them.
+https://github.com/user-attachments/assets/a33a93aa-2e73-4ca4-b787-7fc8e599161d
 
-1. `space d` to open the lists panel.
-2. `i`, and type a Moxfield username (or paste a deck URL).
-3. `j` `k` to scroll through their public decks.
-4. `enter` to open a deck in a new panel to the left, `c` to make a local copy of the main deck, or `C` to copy the main deck
-   and its considering list.
-
-The people and decks you follow stay under a `moxfield` folder at the top of the lists panel.
-Opening a person's folder asks Moxfield for their decks again, so a deck they made since shows up
-(Moxfield's search can take a few minutes to list a new one).
-
-![The lists panel with local decks and followed Moxfield decks](screenshots/decks.png)
-
-<!-- recording: following a Moxfield user and copying a deck -->
-
-## Statistics
-
-The statistics open as a column of their own, left of the card view, and show bar charts of a list: your tags, card types, colors, mana values (X
-spells get a row of their own), rarity, price, and last the Scryfall Tagger tags. `enter` on a card
-type opens it into the subtypes in the list: the creature types under Creature, Equipment under
-Artifact. Each group starts folded to its heading; `enter` opens it (a folded group says how many of
-its rows are in the filter), and Tutor remembers which are open. Build a filter from the rows, and the list and the bars narrow to the cards that match.
-
-| Key | Does |
-| --- | --- |
-| `s` | open (or close) the statistics of the active list |
-| `S` | open the statistics of the editing list |
-| `ctrl+j` `ctrl+k` | walk through the rows |
-| `enter` | on a group's heading: open or fold the group |
-| `ctrl+a` | add AND *row* to the filter |
-| `ctrl+o` | add OR *row* to the filter |
-| `ctrl+n` | add AND NOT *row* to the filter |
-| `ctrl+x` | take *row* out of the filter |
-| `ctrl+b` | clear the filter |
-| | on a row already in the filter, `ctrl+a` `ctrl+o` `ctrl+n` switch it to that join; the same key twice takes it out |
-| `ctrl+p` | show the odds of drawing each row in your opening hand |
-| `ctrl+t` | on a Scryfall Tagger tag or any other category (*Red*, *Human*, *3*): show it among your tags (again: take it out) · on a filter kept as a tag: take it out |
-| `tab` | on your tags: sort them by name or by count · on Scryfall Tagger: the smallest tags, flat, or the tree |
-
-The list keeps its own keys while the panel is open, and `J` `K` still scroll the card beside it: `j` `k` move through the cards, `a` `x` add
-and remove, `esc` clears the filters a step at a time, `h` `l` move between lists and `e` `E`
-change the editing list. Only `s` closes the statistics.
-
-For example, `s`, then `ctrl+a` on *creature*, `ctrl+o` on *artifact* and `ctrl+n` on *ramp* filters
-the list to `(creature OR artifact) AND NOT ramp`.
-
-![The statistics panel, filtered to a combination of categories](screenshots/stats-filter.png)
-
-`ctrl+p` swaps the counts for the chance of at least one card from each row in your opening seven. Press
-it again for at least two, three or four.
-
-![Opening-hand odds for each tag, type and color](screenshots/odds.png)
-
-### Filters as tags
-
-A filter you use often can be kept as a tag. Filter a list with `/`, the statistics or both, press
-`T f` and give it a name: `otag:ramp -o:treasure` with *Creature* taken out could be `real ramp`.
-It then sits among the tags in every list, in a color of its own, counting the cards the filter
-would keep, and it follows your edits as you make them. Its filter shows under it when it's
-highlighted in the statistics, the info panel lists it with the card's tags, and `F` and the
-statistics filter by it like any other tag, as does `ctag:"real ramp"` in `/` and in a search (a
-filter kept as a tag can use one too). Keeping a filter under a name you've used replaces it; `ctrl+t` on its row in
-the statistics takes it out. Every one is listed in the `global tags` folder of the lists panel,
-with its filter in the info panel, and `d` there takes it out too, even one that counts nothing in
-the lists you have open. Nothing is written into your lists.
-
-`ctrl+t` on any category in the statistics keeps that one category as a tag the same way, named as a
-search would write it: *Red* becomes `c:r`, *Human* `t:human`, mana value *3* `mv=3`.
-
-## Tagging
-
-- Tag many cards at once.
-- Every list you have open lends its tags to the others, and you can pin lists so they always do.
-- Bring tags from one list, from Scryfall Tagger or from the global tags into the list you're editing.
-
-Tags are written at the end of a card's line in the list file: `1 Lightning Bolt (2xm) 141 [removal, burn]`.
-Without the tags, a list pastes straight into Moxfield or Archidekt.
-
-### Global tags
-
-The tags on a list describe that list, and they also set the vocabulary while you work. Every list
-open on screen lends its tags to the others: if one list says Sol Ring is `ramp`, Sol Ring counts as
-`ramp` in every other open list too. That holds in the statistics, `/` and `tag:` filters, tag
-completion and the info panel. These are the **global tags**. They're never written into a list
-unless you ask (`T g`).
-
-- `space t` on a list stops it lending its tags, and again starts it. A list always sees its own
-  tags.
-- `t` in the lists panel **pins** a list to the global tags, so it lends even when it isn't open.
-  Pinned lists show under a `global tags` folder at the top, with the filters kept as tags. `d` on
-  a list there unpins it, as `t` does; the list itself is only deleted from its own row.
-
-In the statistics, a tag that only another list gives is drawn in its own color. A tag that both
-this list and another give opens with `enter` into `this list` and `other lists`.
-
-### Tagging the editing list
-
-Every tagging key changes the **editing list**. The list in front of you only says which cards.
-`t`, `a` and `A` work on the highlighted card or the ones selected with `v`. `T` works on a whole
-list: the cards selected with `v`, or every card showing, so filter first to bring only some.
-
-| Keys | Does |
-| --- | --- |
-| `t` | tag the cards in the editing list (`ramp draw` adds two, `-draw` takes one off; `tab` completes) |
-| `a` | add the cards, with their tags. A card the editing list has only takes the tags |
-| `A` | the same, and tag them too (the last tag is filled in, so `A enter` repeats it) |
-| `T t` | this list's tags onto the editing list, for the cards it has |
-| `T a` | the same, and the cards it doesn't have are added with their tags |
-| `T o` | Scryfall Tagger's tag, as `otag-…`, on the editing list's cards that have it |
-| `T O` | the same, and every other card with that tag is added |
-| `T g` | the global tags, written into the editing list |
-| `T X` | clear every tag from the editing list's copies of this list's cards (or the `v` picks) |
-| `T r` | rename a tag on every card of the editing list: type `old/new` (`tab` completes) |
-| `T f` | keep this list's filter as a tag, in every list (see *Filters as tags*). It writes into no list, so it needs no editing list |
-
-`T t`, `T a` and `T g` ask which tags to bring: type one or a few (`tab` completes), or leave it
-empty for all of them. Each of these is one step for `u` to undo.
-
-### Making a list of tags
-
-1. `space d` to open the lists panel, `n` to make a new list, say `otag-ball-lightning`, and
-   `enter` to open it. If another list is being edited, press `e` until this one is (its border
-   changes color, and the `T O` prompt names the list it adds to).
-2. `T O`, type `ball-lightning` (`tab` completes) and press `enter`. Every card Scryfall Tagger
-   tags `ball-lightning` goes in, tagged `otag-ball-lightning`.
-3. `w` to commit.
-
-Or from a search: `space f`, search `id:rbg otag:removal`, `w` to save the result as a local list,
-`V` to select every card and `t` to tag them `removal`.
-
-### Using it in a deck
-
-1. Open your deck beside the list. While both are open, the deck's cards that are in the list count
-   with its tags in the statistics, and the filters find them.
-2. To have it count without opening it, press `t` on the list in the lists panel to pin it.
-3. To write the tags into the deck, make the deck the editing list and press `T g`.
-
-![Selecting cards in a search and tagging them together](screenshots/tagging.png)
-
-## Scryfall Tagger tags
-
-The [Scryfall Tagger](https://tagger.scryfall.com/) community has tagged a lot of cards.
-Birds of Paradise, for instance, is tagged
-[activated-ability](https://tagger.scryfall.com/tags/card/activated-ability),
-[cycle-lea-slush-art](https://tagger.scryfall.com/tags/card/cycle-lea-slush-art),
-[evasion](https://tagger.scryfall.com/tags/card/evasion),
-[mana-dork](https://tagger.scryfall.com/tags/card/mana-dork),
-[real-life-animal-name](https://tagger.scryfall.com/tags/card/real-life-animal-name) and
-[type-errata-specific-bird](https://tagger.scryfall.com/tags/card/type-errata-specific-bird).
-On Scryfall you can search for them with
-[`otag:mana-dork`](https://scryfall.com/search?q=otag%3Amana-dork). It's fantastic work, and I use it
-all the time when building decks.
-
-What I was missing was a way to use these tags to organize a deck. Scryfall doesn't show the tags of
-a single card. But Scryfall makes its data available for [download](https://scryfall.com/docs/api/bulk-data),
-tags included. Once a week Tutor downloads the tags (about 6 MB: 4,560 tags on 36,000 cards) and turns
-them around, so each card's tags can be looked up. That takes about 3 MB on disk.
-
-The tags show up in three places:
-
-- The info panel lists the tags of the highlighted card.
-- The statistics have a Scryfall Tagger group. Tags are nested (`removal` holds `removal-creature`,
-  `removal-artifact`, `sweeper` and so on), and `enter` opens a tag to show the ones under it.
-  What a tag means shows under the highlighted one, where Tagger describes it (about a third of the
-  tags have a description). `tab` on a Tagger tag lists the smallest tags instead: the ones Tagger
-  gave the cards themselves, not the families above them, commonest first. `tab` again brings the
-  tree back.
-- A name too long for its column is cut, but the highlighted row shows the whole of it.
-- In a search, `tab` after `otag:` completes the tag name.
-
-There are two ways to turn Tagger tags into tags of your own on a local list.
-
-With `T o`:
-
-1. Make the list the editing list, and press `T o`.
-2. Type the tag, `removal` (`tab` completes), and press `enter`.
-3. The cards in your list that Tagger tags `removal` are tagged `otag-removal`. This is worked out
-   from the downloaded tags, without asking Scryfall. `T O` adds every other card with the tag too.
-
-From the statistics:
-
-1. In your list, press `s` to open the statistics.
-2. `ctrl+k` to the Scryfall Tagger group (it's the last group, one step up from the top), then
-   `ctrl+j` to the tag you want.
-3. `ctrl+a` to filter the list by it, and `s` to close the statistics.
-4. `V` to select every card left, and `t` to tag them.
-5. Type a name for the tag and press `enter`.
-
-![The info panel showing a card's printing and its Tagger tags](screenshots/printing.png)
-
-<!-- screenshot: deck with the Tagger group open in the statistics -->
-<!-- recording: tagging a deck by otag -->
-
-## The card
-
-The info panel shows the highlighted card's oracle text, with keywords highlighted, its rulings and
-its legalities.
-
-`gx` shows the card as printed, in the printing your list holds. `H` and `L` step through older and
-newer artworks, and the one you leave it on is remembered: that card opens on it from then on, in
-every list and session, without changing any deck file. `f` turns a double-faced card over, and `K`
-`J` scroll down to the price, tags and rulings. The picture follows the cursor, and `gx` again puts the card back. `gX` downloads the
-pictures of every card in the list, so walking through it is instant. Pictures are drawn in the
-terminal in kitty, Ghostty and WezTerm. In other terminals `gx` opens the card in your browser.
-
-`F` filters the list by one of the card's tags. It highlights the first of the card's tags in the
-info panel, your own, the global ones and Scryfall Tagger's, under the card's text or under its
-picture in `gx`. `h` `l` move along them, and `a` `o` `n`
-add the highlighted one to the list's filter with AND, OR or NOT (the same key again takes it out).
-`esc` finishes. It's the same filter the statistics build, so they show it too.
-
-![A Scryfall search with the info panel showing oracle text, rulings and legalities](screenshots/rulings-inline.png)
-
-### Card history
-
-`gv` on a card shows its printed text on every printing it has had, so you can see the errata and
-the wording changes over the years. The text comes from [MTGJSON](https://mtgjson.com/), one file
-per set, about 1.5 MB each. The sets you don't have yet download straight away, newest first, and the
-history fills in as they arrive. Each set is kept, so a card reprinted in many sets is slow only the
-first time.
-
-![A card's text compared across its printings](screenshots/text-history.png)
-
-## Comprehensive rules
-
-Tutor downloads the comprehensive rules from Wizards of the Coast and parses them. Scryfall's lists
-of keywords add the ones the rules don't name on their own, like Forestwalk and Plainscycling, which
-are forms of landwalk and cycling. Together they highlight keywords in the oracle text, and each
-keyword leads to its rule.
-
-`space r` opens the rules panel. With a card highlighted, it lists the rules that card uses: its
-keywords and the terms in its text. Scroll the list, and the info panel shows the full rule. `/`
-searches all the rules.
-
-`s` in the rules panel checks for a new version of the rules. When one is downloaded, Tutor keeps the
-version it replaces, and `gv` shows what changed between them, rule by rule.
-
-From the shell, `ttr rules <query>` searches the rules too.
-
-![The rules a card uses, with the full rule in the info panel](screenshots/rules.png)
-
-## Size and speed
-
-Measured on my laptop (Intel i7-1355U, Linux):
-
-- One 14 MB binary.
-- It opens in about 30 ms, with the panels you left back on screen. Pinned tag lists add to that:
-  with twelve of them, 21,000 cards in all, it's about 90 ms. Every card is loaded from disk behind
-  that in about 60 ms, and a search among the panels runs as soon as they're in.
-- A search over all 35,000 cards takes 1 to 15 ms, and loading the first 1,000 of them about 20 ms.
-- A key press is drawn in about 13 ms.
-- It uses about 100 MB of memory on start and about 130 MB with the decks panel open and those
-  twelve tag lists pinned, and it stays there: every card's search data is about 30 MB, at most
-  48 MB of card pictures are kept in memory (the rest are read from disk again when shown), and
-  above 128 MB Go is told to hand back what it no longer uses. The weekly download peaks at 250 to
-  300 MB for the few seconds it takes to sort.
-- What it downloads is kept on disk: about 150 MB, mostly every card and printing (67 MB), rulings
-  and printing lists, plus about 100 KB for each card picture you've looked at. `ttr cache` shows
-  what's there.
-
-Only pictures, cards newer than the last download, and `alt+enter` searches still wait on Scryfall,
-which asks apps to send no more than ten requests and two searches a second. Tutor keeps to that.
+`gv` on the deck in the lists panel: every commit of the tour, newest first, with what each one
+changed. `r` would bring any of them back.
 
 ## Install
 
@@ -505,13 +234,15 @@ After that, `ttr upgrade` fetches the newest release, checks it against the rele
 `SHA256SUMS`, and puts it in place of the `ttr` you ran. Use `sudo ttr upgrade` if that's in a
 directory like `/usr/local/bin`. On macOS the `xattr` step is only needed the first time.
 
+Card pictures are drawn in kitty, Ghostty and WezTerm. In other terminals `gx` opens the card in
+your browser, and everything else works the same.
+
 ### In the application launcher
 
-The first time it runs, `ttr` puts Tutor in your desktop's application launcher, so you can start it
-like any other program. It opens a terminal running `ttr`. On Linux that's a `.desktop` file in
-`~/.local/share/applications`, and on macOS `Tutor.app` in `~/Applications` (opened in Terminal).
-It has no icon yet. `ttr launcher remove` takes it out, and it
-stays out. `ttr launcher` puts it back.
+The first time it runs, `ttr` puts Tutor in your desktop's application launcher. It opens a
+terminal running `ttr`. On Linux that's a `.desktop` file in `~/.local/share/applications`, and on
+macOS `Tutor.app` in `~/Applications` (opened in Terminal). It has no icon yet.
+`ttr launcher remove` takes it out, and it stays out. `ttr launcher` puts it back.
 
 ### From source
 
@@ -526,19 +257,279 @@ ln -s "$(pwd)/ttr" ~/.local/bin/ttr
 
 `make all` builds every platform into `dist/`.
 
-## Command line
+## How it works
 
-`ttr` on its own opens the panels you left, sorted and filtered the way they were. It also works
-without the interface:
+### Panels and the editing list
+
+Tutor is a row of panels, with an info panel on the right that describes whatever is highlighted.
+`h` `l` (or the arrow keys) move between panels, `j` `k` move within one, and `ctrl+h` `ctrl+l`
+move a panel along the row.
+
+| Keys | Opens |
+| --- | --- |
+| `space d` | your lists: local decks, the Moxfield users you follow, the global tags |
+| `space f` | a search. `tab` in its bar turns it into a lists or rules panel |
+| `space r` | the comprehensive rules |
+| `space g` | a goldfish game of the list |
+| `space n` | a copy of this panel, to sort or filter another way. Two panels on one deck of yours share its cards, edits and undo |
+| `space x` `space o` `space u` | close this panel / close the others / bring back the last one closed |
+| `space c` | the settings: version and upgrade, theme, git remote, downloads, cache |
+
+One of your local lists is the **editing list**. It has its own border color, and `e` `E` choose
+which one it is (`gd` jumps to it). `a` adds the highlighted card to it and `x` removes a copy,
+from whichever panel you're in. A card brought in from another of your lists comes with its tags; if
+the editing list already has it, it only takes the tags, and `a` gives another copy only in the
+editing list itself. Cards already in the editing list are marked in the other panels. `c` makes a
+card the commander, `u` undoes, and `i` on your own list adds a card by name.
+
+`?` shows the keys for wherever you are, along the bottom of each panel. `space` shows the menu,
+`esc` backs out one step at a time, and `q` quits. The next time you start Tutor, the panels are
+back as you left them.
+
+### Searching
+
+Tutor downloads every card and every English printing from Scryfall once a week (about 80 MB,
+67 MB kept on disk) and searches them on your machine, so a search needs no connection. It takes a
+part of Scryfall's syntax, and plain words match the card's name, as they do on Scryfall:
+
+```
+t:creature  o:"draw a card"  mv<=3  pow>=4  c:rg  id:gruul  r>=rare  usd<5
+f:commander  kw:flying  set:mh3  otag:ramp  is:commander  !"sol ring"
+-t:land  (t:instant or t:sorcery)  ctag:real-ramp
+```
+
+- `set:` and `r:` match any printing of a card. `is:commander` is what can be your commander: a
+  legendary creature, a Background, a legendary Vehicle or Spacecraft with power, or a card that
+  says so.
+- `ctag:` uses a filter you kept as a tag (see [Filters as tags](#filters-as-tags)), searched as the
+  filter it keeps. A tag kept with statistics categories can't be searched, and is named along the
+  bottom.
+- A word Tutor doesn't know, like `a:"rk post"` or `year>2020`, is named along the bottom, and the
+  rest of the query still runs.
+- `tab` after `otag:` or `ctag:` completes the name. `up` and `down` go through earlier queries.
+- `ctrl+o` and `ctrl+r` choose the order (EDHREC rank unless you change it), and the first 1,000
+  cards are kept; the header says how many matched.
+- `alt+enter` sends the query to Scryfall instead.
+
+Until the first download has landed, or with it turned off in the settings, searches go to
+Scryfall. A card newer than the last download is still found when a deck names it.
+
+### Filtering and sorting
+
+`/` narrows the list in front of you as you type, and `ctrl+/` narrows every list on screen at once.
+Plain words match the name, the text, the type line and the tags. It takes the same syntax as a
+search, plus `tag:` for your own tags (the global ones included) and `ctag:` for a filter kept as a
+tag. `b` clears this list's filters, `B` every list's.
+
+Every list has two sorts. `.` cycles the first one, which fills the column on the right: mana value,
+color, type, power, toughness, EDHREC rank, price, rarity, inclusion, name (and the order the cards
+came in). `,` cycles the second one,
+which breaks ties and colors the names. Sorted by mana value and then by type, the curve reads from
+top to bottom with the creatures at each cost together. `>` and `<` go back a step, and `alt+.`
+`alt+,` reverse them. *Inclusion* puts the cards already in your editing list first, then the ones in
+another list on screen, then the rest.
+
+`space .` sorts every other list on screen the way this one is sorted, and takes each to the same
+place: on a 1-mana creature, sorted by mana value and then type, every list scrolls to its first
+1-mana creature (or to what would come after one).
+
+### Tags
+
+Tags are written at the end of a card's line in the list file:
+`1 Lightning Bolt (2xm) 141 [removal, burn]`. `gm` copies a list to the clipboard in Moxfield's
+import format, with the tags as Moxfield writes them (`#removal #burn`), so it pastes into Moxfield
+tags and all.
+
+There are four kinds, and they all show together: in the info panel, the statistics, `/` and
+`tag:`, and tag completion.
+
+- **Your tags**, on the cards of one list. `t` tags the highlighted card or the ones selected with
+  `v` (`V` selects all): `wincon combo` adds two, `-combo` takes one off, `tab` completes.
+- **Global tags**: every list open on screen lends its tags to the others. If your collection says
+  Sol Ring is `already-own`, Sol Ring counts as `already-own` in every open list. `t` in the lists panel **pins** a
+  list, so it lends even when it isn't open, and `space t` on an open list stops it lending (and
+  starts it again). Pinned lists show under `global tags` in the lists panel, where `d` unpins one.
+  Global tags are never written into a list unless you ask (`T g`). In the statistics, a tag that
+  only another list gives is drawn in its own color.
+- **Filters as tags** (below).
+- **Scryfall Tagger tags** (below).
+
+Every tagging key changes the **editing list**; the list in front of you only says which cards. `T`
+works on a whole list: the cards selected with `v`, or every card showing, so filter first to bring
+only some.
+
+| Keys | Does |
+| --- | --- |
+| `t` | tag the cards in the editing list |
+| `a` | add the cards, with their tags. A card the editing list has only takes the tags |
+| `A` | the same, and tag them too (the last tag is filled in, so `A enter` repeats it) |
+| `T t` | this list's tags onto the editing list, for the cards it has |
+| `T a` | the same, and the cards it doesn't have are added with their tags |
+| `T o` | a Scryfall Tagger tag, as `otag-…`, on the editing list's cards that have it |
+| `T O` | the same, and every other card with that tag is added |
+| `T g` | the global tags, written into the editing list |
+| `T X` | clear every tag from the editing list's copies of this list's cards (or the `v` picks) |
+| `T r` | rename a tag on every card of the editing list: type `old/new` |
+| `T f` | keep this list's filter as a tag (it writes into no list, so it needs no editing list) |
+
+`T t`, `T a` and `T g` ask which tags to bring: type one or a few, or leave it empty for all of them.
+Each of these is one step for `u` to undo.
+
+A list kept only for its tags is handy to pin: your collection tagged `already-own`, as in the tour,
+or the cards your playgroup has banned at the table, tagged `house-banned`. Pinned, it marks those
+cards in every deck you build.
+
+#### Filters as tags
+
+A filter you use often can be kept as a tag. Filter a list with `/`, the statistics or both, press
+`T f` and give it a name. It then sits among the tags in every list, in a color of its own, counting
+the cards the filter keeps, and it follows your edits as you make them. `F`, the statistics,
+`ctag:` in `/` and `ctag:` in a search all use it like any other tag (one filter kept as a tag can
+use another). Keeping a filter under a name you've used replaces it. Every one is listed in the
+`global tags` folder of the lists panel, with its filter in the info panel; `d` there, or `ctrl+t` on
+its row in the statistics, takes it out. Nothing is written into your lists.
+
+`ctrl+t` on any category in the statistics keeps that one category as a tag the same way, named as a
+search would write it: *Red* becomes `c:r`, *Human* `t:human`, mana value *3* `mv=3`.
+
+#### Scryfall Tagger tags
+
+The [Scryfall Tagger](https://tagger.scryfall.com/) community has tagged a lot of cards.
+Birds of Paradise, for instance, is tagged
+[activated-ability](https://tagger.scryfall.com/tags/card/activated-ability),
+[evasion](https://tagger.scryfall.com/tags/card/evasion),
+[mana-dork](https://tagger.scryfall.com/tags/card/mana-dork) and
+[real-life-animal-name](https://tagger.scryfall.com/tags/card/real-life-animal-name), among others.
+On Scryfall you can search for them with
+[`otag:mana-dork`](https://scryfall.com/search?q=otag%3Amana-dork). It's fantastic work, and I use it
+all the time when building decks.
+
+What I was missing was a way to use these tags to organize a deck. Scryfall doesn't show the tags of
+a single card, but it makes its data available for [download](https://scryfall.com/docs/api/bulk-data),
+tags included. Once a week Tutor downloads the tags (about 6 MB: 4,560 tags on 36,000 cards) and turns
+them around, so each card's tags can be looked up.
+
+- The info panel lists the tags of the highlighted card.
+- The statistics have a Scryfall Tagger group. Tags are nested (`removal` holds `spot-removal`,
+  `sweeper` and so on), and `enter` opens a tag to show the ones under it. What a tag means shows
+  under the highlighted one, where Tagger describes it. `tab` lists the smallest tags instead, the
+  ones Tagger gave the cards themselves, commonest first; `tab` again brings the tree back.
+- `ctrl+t` on a Tagger tag shows it among your tags, as the filter `otag:…`.
+- `T o` writes a Tagger tag into the editing list as a tag of its own, `otag-…`.
+
+### Statistics
+
+`s` opens the statistics of the list as a column of their own, left of the card (`S` opens the
+editing list's). They show bars for your tags, card types, colors, mana values (X spells get a row
+of their own), rarity, price, and last the Scryfall Tagger tags. Each group starts folded to its
+heading, and `enter` opens it; a card type opens into its subtypes. Build a filter from the rows, and
+the list and the bars narrow to the cards that match.
+
+| Key | Does |
+| --- | --- |
+| `ctrl+j` `ctrl+k` | walk through the rows |
+| `enter` | open or fold a group or a nested row |
+| `ctrl+a` `ctrl+o` `ctrl+n` | add AND / OR / AND NOT *row* to the filter. On a row already in it, switch it to that join; the same key twice takes it out |
+| `ctrl+x` | take *row* out of the filter |
+| `ctrl+b` | clear the filter |
+| `ctrl+p` | the odds of at least one card from each row in your opening seven; again for two, three, four |
+| `ctrl+t` | show the row among your tags, or take it out |
+| `tab` | on your tags: sort by name or count · on Scryfall Tagger: the smallest tags, or the tree |
+| `s` | close the statistics |
+
+The list keeps its own keys while they're open: `j` `k` move through the cards, `a` `x` add and
+remove, `h` `l` move between lists, `e` `E` change the editing list, and `J` `K` scroll the card.
+For example, `ctrl+a` on *creature*, `ctrl+o` on *artifact* and `ctrl+n` on *ramp* filters the list
+to `(creature OR artifact) AND NOT ramp`.
+
+`F` builds the same filter from the card instead: it highlights the first of the card's tags in the
+info panel, `h` `l` move along them, and `a` `o` `n` add the highlighted one with AND, OR or NOT.
+
+### The card
+
+The info panel shows the highlighted card's oracle text, with keywords highlighted, its tags, price,
+rulings and legalities. `J` `K` scroll it.
+
+`gx` shows the card as printed, in the printing your list holds. `H` and `L` step through older and
+newer artworks, and the one you leave it on is remembered for that card in every list, without
+changing any deck file. `f` turns a double-faced card over. The picture follows the cursor, and `gx`
+again puts the card back. `gX` downloads the pictures of every card in the list, so walking through
+it is instant.
+
+`gv` on a card shows its printed text on every printing it has had. The text comes from
+[MTGJSON](https://mtgjson.com/), one file per set, about 1.5 MB each. The sets you don't have yet
+download newest first, and the history fills in as they arrive.
+
+### Comprehensive rules
+
+Tutor downloads the comprehensive rules from Wizards of the Coast and parses them. Scryfall's lists
+of keywords add the ones the rules don't name on their own, like Forestwalk and Plainscycling.
+Together they highlight keywords in the oracle text, and each keyword leads to its rule.
+
+`space r` lists the rules the highlighted card uses: its keywords and the terms in its text, with
+the full rule in the info panel. `/` searches all the rules. `s` in the rules panel checks for a new
+version; Tutor keeps the version it replaces, and `gv` shows what changed, rule by rule. From the
+shell, `ttr rules <query>` searches them too.
+
+### Goldfishing
+
+`space g` deals a game of the list in front of you (or of the editing list): shuffled, seven cards in
+hand, the commander in the command zone. It's a panel of its own, with the zones under headings:
+hand, battlefield, command zone, the top of the library as far as you've looked, graveyard and exile.
+It is solitaire, not a rules engine: you move the cards, Tutor keeps track of where they are. The
+game is still there the next time you start Tutor.
+
+- `+` and `-` put +1/+1 counters on a card, and `w` writes a note on it (`L4`, `stun`); they go when
+  it changes zones.
+- `v` picks cards, and `a` on another card attaches them under it (an aura, equipment). With cards
+  picked, `enter`, `t` and `m` act on all of them.
+- `i` makes a token: `tab` completes its name from Scryfall's tokens, and with nothing typed offers
+  the tokens your deck's cards make. `3 Treasure` makes three.
+- `s` counts the game's cards outside the library, and filters them like a list's statistics.
+  `space n` opens a second view of the same game. `.` and `,` sort the zones (the library keeps its
+  order).
+
+### Git and sync
+
+Your whole library is a git repository. Edits are written to the file as you make them, so nothing is
+lost if you forget to commit. `w` commits the list in front of you, and `space w` every list with
+changes. `gv` on a list in the lists panel shows its versions, with each one's diff; `r` brings one
+back, `c` makes a copy of it.
+
+To sync, make an empty **private** repository on any git host (GitHub, Codeberg, GitLab, your own
+server) and connect it once: in the settings (`space c`), `enter` on *git remote*, or from the shell:
 
 ```bash
-ttr 't:creature c:rw cmc<=3'          # open a search
+ttr sync remote git@github.com:you/mtg-decks.git
+```
+
+After that, `space s` (or `ttr sync`) pushes your library and pulls in what you changed on another
+machine. If the same list was changed in two places, git reports a conflict for you to resolve. It
+never overwrites one side silently.
+
+You can have Tutor open in several terminals at once. An edit to a list in one shows in the others
+within a second, and edits to the same list from two of them are merged card by card; if both
+changed the same card, the later edit wins. The same goes for a list edited in a text editor while
+Tutor has it open.
+
+### Moxfield
+
+`i` in the lists panel follows a Moxfield user (or opens a deck URL). Their public decks stay under
+the `moxfield` folder, and `/` finds one among them. `enter` opens a deck in a panel to the left,
+`c` makes a local copy of the main deck, and `C` copies the main deck and its considering list. `gx`
+opens it on moxfield.com. Opening a user's folder asks Moxfield for their decks again, so a deck they
+made since shows up. A user with thousands of decks takes a minute or so, because Moxfield asks
+apps to slow down; Tutor says so while it waits.
+
+## Command line
+
+`ttr` on its own opens the panels you left. It also works without the interface:
+
+```bash
+ttr 't:creature c:rw mv<=3'           # open a search
 ttr Isshin                            # one exact match prints the card in the terminal
 ttr https://moxfield.com/decks/...    # open a Moxfield deck
 ```
-
-Searches use the syntax under [Searching](#searching), a part of
-[Scryfall's](https://scryfall.com/docs/syntax).
 
 ![ttr printing a card in the terminal](screenshots/quick-lookup.png)
 
@@ -568,34 +559,12 @@ ttr cache                       # what's downloaded and how much room it takes
 ttr cache clear [kind]          # delete it, all of it or one kind
 ```
 
-## Goldfishing
-
-`space g` deals a game of the list in front of you (or of the editing list): shuffled, seven
-cards in hand, the commander in the command zone. It opens as a panel of its own, with the zones
-under headings: hand, battlefield, command zone, the top of the library as far as you've looked,
-graveyard and exile. The highlighted card is in the info panel as usual. It is solitaire, not a
-rules engine: you move the cards, Tutor keeps track of where they are. The game is still there
-the next time you start Tutor.
-
-`+` and `-` put +1/+1 counters on a card, and `w` writes a note on it (`L4`, `stun`, a
-commander's tax); they show on a line under the card and go when it changes zones. `v` picks
-cards, and `a` on another card attaches them under it (an aura, equipment); `a` on an attached
-card takes it off. With cards picked, `enter`, `t` and `m` act on all of them at once. `i` makes a
-token: type its name and `tab` completes it from Scryfall's tokens; with nothing typed, `tab`
-offers the tokens your deck's cards make, and `3 Treasure` makes three. The token list is
-downloaded the first time you press `i` (about 1.5 MB, kept for a week). A token that leaves the
-battlefield is gone.
-
-`s` counts the game's cards outside the library: hand, battlefield, graveyard, exile and command
-zone, as they stand after each move. Narrowing by a category (`ctrl+a`, `ctrl+o`, `ctrl+n`) shows
-only those cards in the game; `b` or `esc` shows them all again. `space n` opens a second view of
-the same game, with its own cursor and narrowing (one for the battlefield's creatures, say).
-`gx` and `gv` work on the game's card as on any list. The zones sort like a list (`.` and `,`, the header names the sorts); the
-library keeps its order.
-
 ## Keys
 
-`?` shows the keys for wherever you are, along the bottom of each panel.
+Bare keys act on what's in the focused panel; `space` acts on the panels themselves; `g` jumps; a
+capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) or the info panel
+(`J` `K` `H` `L` `F`). `?` shows the keys for wherever you are, and any key can be rebound (see
+[Settings](#settings)).
 
 <details>
 <summary><b>Full key reference</b></summary>
@@ -611,6 +580,7 @@ library keeps its order.
 | `K` `J` | scroll the info panel |
 | `F` | filter by a tag of the highlighted card |
 | `b` `B` | clear this list's filters / every list's filters |
+| `esc` | back out one step |
 | `space` | the menu |
 | `?` | show the keys |
 | `q` | quit |
@@ -619,18 +589,17 @@ library keeps its order.
 
 | Key | Does |
 | --- | --- |
-| `/` | filter as you type: plain words, or some of Scryfall's syntax (see *Filtering*) |
+| `/` `ctrl+/` | filter this list / every list as you type |
 | `.` `>` | next / previous first sort |
 | `,` `<` | next / previous second sort |
 | `alt+.` `alt+,` | reverse the first / second sort |
-| `space .` | sort every other list like this one, at the same place |
 | `i` | edit the search; on your own list, add a card (`tab` completes its name) |
 | `v` `V` | select one / select all |
-| `a` `A` | add to the editing list, with the cards' tags / add and tag (see *Tagging*) |
+| `a` `A` | add to the editing list, with the cards' tags / add and tag |
 | `x` | remove a copy from the editing list |
 | `t` | tag the selection in the editing list (`tab` completes) |
-| `T` `t` `a` `o` `O` `g` | tag the editing list from a whole list, Scryfall Tagger or the global tags |
-| `T` `f` | keep the filter as a tag (see *Filters as tags*) |
+| `T` then `t` `a` `o` `O` `g` `X` `r` | tags of a whole list, Scryfall Tagger or the global tags (see *Tags*) |
+| `T f` | keep the filter as a tag |
 | `c` | make the card the editing deck's commander |
 | `u` | undo |
 | `y` `p` | yank the selection / put it into this list |
@@ -640,6 +609,16 @@ library keeps its order.
 | `H` `L` | in the printing: older / newer artwork |
 | `f` | in the printing: the other face |
 | `w` `W` | commit, or save a search or Moxfield deck as your own (`W` opens it) |
+| `gm` | copy the list to the clipboard for Moxfield's import |
+
+**In the search bar**
+
+| Key | Does |
+| --- | --- |
+| `enter` `alt+enter` | search the cards on disk / ask Scryfall |
+| `tab` `shift+tab` | complete an `otag:` or `ctag:` name; otherwise make the panel a search, lists or rules panel |
+| `up` `down` | earlier queries |
+| `ctrl+o` `ctrl+r` | the order / its direction |
 
 **In the lists panel**
 
@@ -647,17 +626,17 @@ library keeps its order.
 | --- | --- |
 | `enter` | open a folder, or a list in a new panel to the left |
 | `i` | follow a Moxfield user or deck |
-| `n` `r` | new list / rename |
+| `/` `.` | filter / sort the lists |
+| `n` `r` | new list / rename (renaming to `aggro/mono-red` moves it into the folder `aggro`) |
 | `c` `C` | copy / copy with its considering list |
 | `y` `x` `p` | yank / cut / put into this folder |
 | `d` | delete; under `global tags`: unpin a list, or take out a filter kept as a tag |
 | `t` | pin to the global tags, or unpin |
-| `gv` | git history |
+| `gv` | the list's versions: `r` bring one back, `c` copy it, `/` filter them |
 | `gx` | open a Moxfield deck on moxfield.com |
-| `gm` | copy a list of yours to the clipboard, tags and all, to paste into Moxfield's import (also in an open list) |
+| `gm` | copy a list of yours to the clipboard, tags and all, for Moxfield's import |
 
-Lists are grouped into folders by their path: renaming a list to `aggro/mono-red` moves it into
-`aggro`.
+**In the statistics**: see [Statistics](#statistics).
 
 **In a goldfish game**
 
@@ -668,35 +647,33 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 | `m` | move the card: then `h` hand, `b` battlefield, `g` graveyard, `e` exile, `c` command zone, `t` top or `B` bottom of the library |
 | `d` | draw a card |
 | `n` | next turn: untap everything and draw |
-| `r` | look at the next card of the library (scry: `r` `r`, then `m` `t` or `m` `B` each) |
-| `M` | mulligan: a new seven (then put cards on the bottom with `m` `B`) |
+| `r` | look at the next card of the library (scry: `r` `r`, then `m t` or `m B` each) |
+| `M` | mulligan: a new seven (then put cards on the bottom with `m B`) |
 | `+` `-` | a +1/+1 counter on the card, or one off (past none, -1/-1 counters) |
 | `w` | write a note on the card (empty rubs it out) |
 | `v` | pick the card; `enter`, `t`, `m`, `+`, `-` and `w` then act on the picks |
 | `a` | attach the picks under the card; on an attached card, take it off |
 | `i` | make a token (`tab` completes its name; `3 Treasure` makes three) |
-| `.` `>` `,` `<` | sort each zone (not the library), as in a list; `alt+.` `alt+,` reverse |
+| `.` `>` `,` `<` | sort each zone (not the library); `alt+.` `alt+,` reverse |
 | `s` | statistics of the cards outside the library |
-| `space n` | a second view of the same game |
 | `u` | undo |
 | `R` | start over |
 
-**The editing list and panels**
+**Panels (`space` then…)**
 
 | Key | Does |
 | --- | --- |
-| `e` `E` | choose the editing list |
-| `gd` | jump to the editing list |
-| `space f` `space d` `space r` | new search / lists / rules panel |
-| `space g` | a goldfish game of this list |
-| `space n` | copy this panel |
-| `space x` `space o` | close this panel / close the others |
-| `space c` | the settings |
-| `space u` | bring back the last closed panel |
-| `space w` | commit every list with changes |
-| `space s` | sync with the git remote |
-| `space t` | this list lends its tags to the global tags, or stops |
-| `space .` | sort every other list like this one, at the same place |
+| `f` `d` `r` | new search / lists / rules panel |
+| `g` | a goldfish game of this list |
+| `n` | copy this panel |
+| `x` `o` `u` | close this panel / close the others / bring back the last closed |
+| `.` | sort every other list like this one, at the same place |
+| `w` | commit every list with changes |
+| `s` | sync with the git remote |
+| `t` | this list lends its tags to the global tags, or stops |
+| `c` | the settings |
+
+`gd` jumps to the editing list, and `e` `E` choose it.
 
 </details>
 
@@ -705,42 +682,54 @@ Lists are grouped into folders by their path: renaming a list to `aggro/mono-red
 `space c` opens the settings panel:
 
 - **tutor**: the version you're running. `enter` checks GitHub for a newer release, and `enter`
-  again installs it, as `ttr upgrade` does. The new version starts the next time you run Tutor.
+  again installs it, as `ttr upgrade` does.
 - **appearance**: the theme. `enter` drops down every theme, and each one goes on as you move to it.
   `enter` keeps it, `esc` puts the old one back.
 - **sync**: the git remote your lists mirror to. `enter` sets it, `d` disconnects. Under it,
   *link windows*: on, every Tutor you have open in another terminal edits the same list, and `e`
-  `E` in any of them choose it for all. Each keeps its own panels, cursor and statistics, and only
-  the one whose window you're in shows its focused panel and cursor.
+  `E` in any of them choose it for all.
 - **downloads**: the files Tutor keeps from Scryfall: every card and printing, the Tagger tags, every
-  card's rulings, and its lists of keywords, types and card names. Each has its size, and `enter`
-  turns it off or on. Off, Tutor does without it: searches go to Scryfall, and rulings are fetched a
-  card at a time, for instance.
-- **cache**: what's downloaded, by kind, and how much room each takes. `d` clears one. Everything
-  there can be downloaded again.
+  card's rulings, and its lists of keywords, types and card names. `enter` turns one off or on. Off,
+  Tutor does without it: searches go to Scryfall, and rulings are fetched a card at a time.
+- **cache**: what's downloaded, by kind, and how much room each takes. `d` clears one, `r` fetches
+  it again. Everything there can be downloaded again.
 
-`r` on a download or a kind in the cache fetches it again. Every card, the Tagger tags, rulings, catalogs,
-tokens, comprehensive rules and the decks of people you follow download again at once. Pictures, printings
-and printed texts are fetched again one by one, the next time each is shown. Card data is fetched
-again for the open lists now and for the others when they open.
-
-The rest is in files. `ttr init` writes every settings file with the defaults commented out. They change nothing until you
-uncomment a line.
+The rest is in files. `ttr init` writes every settings file with the defaults commented out; they
+change nothing until you uncomment a line. Settings files may have `//` comments.
 
 - `~/.config/ttr/keys.json`: rebind any key. `ttr keys --defaults` prints the whole keymap. A clash
   is reported on start, and that scope keeps its defaults until it's fixed.
 - `~/.config/ttr/config.json`: which sorts `.` and `,` step through, in what order, and which way
   each one starts; and `otag_prefix`, what `T o` and `T O` put in front of a Scryfall Tagger tag
   (`otag-` unless you change it, `""` for nothing).
-- Themes: `ttr theme` lists them, and `ttr theme <name>` switches (or the settings panel). Dark: gruvbox, nord, tokyonight,
-  dracula, catppuccin-mocha. Light: gruvbox-light, catppuccin-latte. `terminal`, the default, uses your
-  terminal's own colors and background. Any other theme sets the terminal's background to its own
-  while ttr runs, so the edges match, and puts it back on quit. `ttr theme edit <name>` copies one into
-  `~/.config/ttr/themes/` to change. A theme is fourteen palette colors (backgrounds, text, hues).
-  Every role (borders, mana, rarity) follows from those, and you can point any role elsewhere.
-  `"transparent": true` leaves the background to your terminal.
+- Themes: `ttr theme` lists them, and `ttr theme <name>` switches. Dark: gruvbox, nord, tokyonight,
+  dracula, catppuccin-mocha. Light: gruvbox-light, catppuccin-latte. `terminal`, the default, uses
+  your terminal's own colors. Any other theme sets the terminal's background to its own while ttr
+  runs and puts it back on quit. `ttr theme edit <name>` copies one into `~/.config/ttr/themes/` to
+  change: a theme is fourteen palette colors, every role (borders, mana, rarity) follows from those,
+  and you can point any role elsewhere. `"transparent": true` leaves the background to your
+  terminal.
 
-Settings files may have `//` comments.
+## Size and speed
+
+Measured on my laptop (Intel i7-1355U, Linux):
+
+- One 14 MB binary.
+- It opens in about 30 ms, with the panels you left back on screen. Pinned tag lists add to that:
+  with twelve of them, 21,000 cards in all, it's about 90 ms. Every card is loaded from disk behind
+  that in about 60 ms.
+- A search over all 35,000 cards takes 1 to 15 ms, and loading the first 1,000 of them about 20 ms.
+- A key press is drawn in about 13 ms.
+- It uses about 100 MB of memory on start and about 130 MB with the lists panel open and those
+  twelve tag lists pinned. The weekly download peaks at 250 to 300 MB for the few seconds it takes
+  to sort.
+- What it downloads is kept on disk: about 150 MB, mostly every card and printing (67 MB), rulings
+  and printing lists, plus about 100 KB for each card picture you've looked at. `ttr cache` shows
+  what's there.
+
+Only pictures, cards newer than the last download, Moxfield, and `alt+enter` searches still wait on
+the network. Scryfall asks apps to send no more than ten requests and two searches a second, and
+Tutor keeps to that.
 
 ## Where your files live
 
