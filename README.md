@@ -1,6 +1,10 @@
 <div align="center">
 
-# Tutor
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="screenshots/logo-light.svg">
+  <img alt="Tutor" src="screenshots/logo-dark.svg" width="528">
+</picture>
 
 **Build Magic: The Gathering decks in the terminal.**
 
