@@ -8,7 +8,7 @@
 ![Platform: Linux · macOS](https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS-blue)
 ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 
-![A card search, the deck being built, and the card info panel side by side](screenshots/hero.png)
+![A deck and its considering list filtered by a tag, the statistics, and the card as printed, side by side](screenshots/hero.png)
 
 </div>
 
@@ -177,10 +177,11 @@ side by side.
 
 ### 9. The comprehensive rules
 
-![The rules Ojutai, Soul of Winter uses, and a search of the rules for commander tax](https://github.com/user-attachments/assets/3776ff10-61eb-4e50-af6e-ad11b00348d0)
+![The rules The Ur-Dragon uses, a search of the rules for commander tax, and what the last update changed](https://github.com/user-attachments/assets/f00f87e2-e1e7-4542-9472-1c8f92c1ccde)
 
-`space r` on Ojutai, Soul of Winter lists the rules the card uses, with the full rule beside each.
-In a new panel, `tab` turns the search into a rules search: `commander tax`.
+`space r` on The Ur-Dragon lists the rules it uses, with the full rule beside each. `i` searches
+the rules from there: `commander tax`. `s` checks Wizards of the Coast for a newer version of the
+rules, and `gv` shows what the last update changed, rule by rule.
 
 ### 10. Goldfish
 
@@ -196,6 +197,14 @@ card, `n` untaps and draws, `t` taps, `+` adds +1/+1 counters, `m g` moves a car
 
 `gv` on the deck in the lists panel: every commit of the tour, newest first, with what each one
 changed. `r` would bring any of them back.
+
+### 12. The settings
+
+![The settings: the theme changed to Dracula, the git remote, and card pictures filling the cache as gx and gX fetch them](https://github.com/user-attachments/assets/a45eb6a6-16f7-41a1-a83b-1de1a7ddc36d)
+
+`space c` opens the settings. The theme drops down and each one goes on as you move to it:
+Dracula. The git remote is where `space s` syncs your decks. In the cache, *card pictures* is
+empty, and grows as `gx` shows each card and as `gX` downloads every card's picture at once.
 
 ## Install
 
@@ -467,7 +476,7 @@ of keywords add the ones the rules don't name on their own, like Forestwalk and 
 Together they highlight keywords in the oracle text, and each keyword leads to its rule.
 
 `space r` lists the rules the highlighted card uses: its keywords and the terms in its text, with
-the full rule in the info panel. `/` searches all the rules. `s` in the rules panel checks for a new
+the full rule in the info panel. `i` there searches all the rules. `s` in the rules panel checks for a new
 version; Tutor keeps the version it replaces, and `gv` shows what changed, rule by rule. From the
 shell, `ttr rules <query>` searches them too.
 
@@ -691,8 +700,8 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 - **downloads**: the files Tutor keeps from Scryfall: every card and printing, the Tagger tags, every
   card's rulings, and its lists of keywords, types and card names. `enter` turns one off or on. Off,
   Tutor does without it: searches go to Scryfall, and rulings are fetched a card at a time.
-- **cache**: what's downloaded, by kind, and how much room each takes. `d` clears one, `r` fetches
-  it again. Everything there can be downloaded again.
+- **cache**: what's downloaded, by kind, and how much room each takes, kept up to date as
+  downloads land. `d` clears one, `r` fetches it again. Everything there can be downloaded again.
 
 The rest is in files. `ttr init` writes every settings file with the defaults commented out; they
 change nothing until you uncomment a line. Settings files may have `//` comments.
