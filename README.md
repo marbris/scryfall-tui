@@ -102,7 +102,7 @@ played. The keys pressed are shown under the picture.
 
 ### 1. Copy a deck from Moxfield
 
-![Following WizardsOfTheCoast on Moxfield, finding the Ur-Dragon precon and copying it](https://github.com/user-attachments/assets/a75d53d8-f509-4a34-b71b-90b44454e104)
+![Following WizardsOfTheCoast on Moxfield, finding the Ur-Dragon precon and copying it](https://github.com/user-attachments/assets/247661c5-a184-44a4-a6e2-04226c1b3605)
 
 `space d` opens the lists panel. `i` follows a Moxfield user, here WizardsOfTheCoast and their
 2,187 public decks (Moxfield takes a minute to list that many, cut from the video). `/` finds the
@@ -111,7 +111,7 @@ own.
 
 ### 2. Search beside the deck
 
-![A dragon search beside the deck, both sorted alike, three cards swapped and committed](https://github.com/user-attachments/assets/aafc0cab-3e5a-4c45-8479-7163007de028)
+![A dragon search beside the deck, both sorted alike, three cards swapped and committed](https://github.com/user-attachments/assets/9728df45-52de-4bac-9817-99957b418142)
 
 `space f` opens a search: `t:dragon o:dragon`, every dragon that cares about dragons. `.` steps the
 first sort to *inclusion*, which puts the cards already in the deck on top, and `,` makes EDHREC rank
@@ -121,7 +121,7 @@ the deck is missing, `x` takes out the three least-played it has, both without l
 
 ### 3. Tag the cards you own
 
-![The collection tagged already-own and pinned, then the owned cards found in the deck](https://github.com/user-attachments/assets/ed7f5c38-1036-4e04-9a27-f7e8c245b115)
+![The collection tagged already-own and pinned, then the owned cards found in the deck](https://github.com/user-attachments/assets/342d84f9-1f6d-4d4d-912f-e4e3df4c70c8)
 
 The collection is a list too. `e` makes it the **editing list**, the one that `a`, `x` and `t`
 change. `V` selects all 500 cards, and `t` tags them `already-own`. `t` in the lists panel **pins**
@@ -131,7 +131,7 @@ tagged.
 
 ### 4. Tags only you can give
 
-![Three finishers tagged wincon and Fractured Identity tagged gang-will-hate-this](https://github.com/user-attachments/assets/d042bf02-b4ef-4204-93c4-c7947622d4b0)
+![Three finishers tagged wincon and Fractured Identity tagged gang-will-hate-this](https://github.com/user-attachments/assets/17a611b3-2a42-47e4-b924-16bcc9fd7d3a)
 
 Some things no search can find: which cards win the game, or which one your playgroup will hate.
 `/tempest or valkas or utvara` brings up three finishers, `V` selects them, and `t wincon` tags
@@ -142,7 +142,7 @@ because it stays right as the deck changes.
 
 ### 5. Scryfall Tagger's tags
 
-![The statistics: types and Scryfall Tagger's spot-removal and sweeper kept with the tags](https://github.com/user-attachments/assets/7a5603b5-8c08-43b7-adf9-3b20544dfc23)
+![The statistics: types and Scryfall Tagger's spot-removal and sweeper kept with the tags](https://github.com/user-attachments/assets/15e0b794-7f2b-4380-a8c8-fd295aba0055)
 
 `s` opens the statistics: bars for your tags, card types, colors, mana values and more. `ctrl+t` on
 *Land* and *Creature* puts them among the tags. In the Scryfall Tagger group, `removal` opens into
@@ -151,7 +151,7 @@ The same again for `sweeper`.
 
 ### 6. A filter kept as a tag
 
-![A ramp filter kept as the tag real-ramp, searched across every card, and a rock swapped in](https://github.com/user-attachments/assets/8e8732aa-972e-4109-b114-5cda1606d2c6)
+![A ramp filter kept as the tag real-ramp, searched across every card, and a rock swapped in](https://github.com/user-attachments/assets/9c710320-e005-4a21-9ca5-3015da33b500)
 
 Tagger's `ramp` includes lands and Treasure makers. The `/` filter
 `otag:ramp -t:land -o:treasure -o:gold mv<5` leaves the mana rocks and the land searches, and `T f`
@@ -161,7 +161,7 @@ adds Arcane Signet from there, `x` cuts Darksteel Ingot, and `space w` commits.
 
 ### 7. The statistics as a filter
 
-![Creatures not yet owned, then the odds of drawing real-ramp in the opening hand](https://github.com/user-attachments/assets/629b7520-a0ae-45b4-827a-424bd9fd0d78)
+![Creatures not yet owned, then the odds of drawing real-ramp in the opening hand](https://github.com/user-attachments/assets/99b579fc-b953-4685-b672-bafb1ed4eeff)
 
 `ctrl+a` on *Creature*, then `ctrl+n` on *already-own*: the creatures you still need to get.
 `ctrl+b` clears the filter. `ctrl+p` on `real-ramp` shows the odds of at least one in the opening
@@ -169,7 +169,7 @@ seven, and again for at least two.
 
 ### 8. The card as printed
 
-![Sol Ring as printed, its older artworks, and its text over the years](https://github.com/user-attachments/assets/7459fb5d-cd28-4191-b498-980ff3ed0c1a)
+![Sol Ring as printed, its older artworks, and its text over the years](https://github.com/user-attachments/assets/8da4afa4-b812-48c8-8f53-2f403379a98d)
 
 `gx` shows Sol Ring as printed, in the terminal. `H` and `L` step through older and newer artworks.
 `gv` shows its printed text on every printing, so the errata and wording changes over the years are
@@ -177,7 +177,7 @@ side by side.
 
 ### 9. The comprehensive rules
 
-![The rules The Ur-Dragon uses, a search of the rules for commander tax, and what the last update changed](https://github.com/user-attachments/assets/f00f87e2-e1e7-4542-9472-1c8f92c1ccde)
+![The rules The Ur-Dragon uses, a search of the rules for commander tax, and what the last update changed](https://github.com/user-attachments/assets/bdef2110-ce46-493d-a1dd-1491f24a2c8f)
 
 `space r` on The Ur-Dragon lists the rules it uses, with the full rule beside each. `i` searches
 the rules from there: `commander tax`. `s` checks Wizards of the Coast for a newer version of the
@@ -185,7 +185,7 @@ rules, and `gv` shows what the last update changed, rule by rule.
 
 ### 10. Goldfish
 
-![A goldfish game: playing, the next turn, tapping, counters, a token, undo](https://github.com/user-attachments/assets/8b7e6dd9-4ead-44ad-8acd-d5142928b8be)
+![A goldfish game: playing, the next turn, tapping, counters, a token, undo](https://github.com/user-attachments/assets/d5592771-6bef-4f05-b454-7ec480f3af6d)
 
 `space g` deals a game: shuffled, seven in hand, the Ur-Dragon in the command zone. `enter` plays a
 card, `n` untaps and draws, `t` taps, `+` adds +1/+1 counters, `m g` moves a card to the graveyard,
@@ -193,14 +193,14 @@ card, `n` untaps and draws, `t` taps, `+` adds +1/+1 counters, `m g` moves a car
 
 ### 11. Every version kept
 
-![The deck's versions, one per step of the tour, with each one's changes](https://github.com/user-attachments/assets/75a0ceef-87e8-4029-9a6a-8aec3a962c30)
+![The deck's versions, one per step of the tour, with each one's changes](https://github.com/user-attachments/assets/ab86255c-9b38-4152-86d7-d12c59aa646d)
 
 `gv` on the deck in the lists panel: every commit of the tour, newest first, with what each one
 changed. `r` would bring any of them back.
 
 ### 12. The settings
 
-![The settings: the theme changed to Dracula, the git remote, and card pictures filling the cache as gx and gX fetch them](https://github.com/user-attachments/assets/a45eb6a6-16f7-41a1-a83b-1de1a7ddc36d)
+![The settings: the theme changed to Dracula, the git remote, and card pictures filling the cache as gx and gX fetch them](https://github.com/user-attachments/assets/290da32b-d5c6-4a58-b304-98db9b486697)
 
 `space c` opens the settings. The theme drops down and each one goes on as you move to it:
 Dracula. The git remote is where `space s` syncs your decks. In the cache, *card pictures* is
