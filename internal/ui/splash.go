@@ -12,8 +12,9 @@ import (
 // The splash.
 //
 // The splash is what `ttr` opens to with nothing restored: no panels, and
-// therefore nothing to look at but the way in. It says the three keys that
-// open something and gets out of the way.
+// therefore nothing to look at but the way in. The logo (logo.go), then the
+// keys that open something, and it gets out of the way. A terminal too small
+// for the logo gets the name in plain letters instead.
 
 func (m Model) viewSplash() string {
 	name := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true).Render("Tutor")
@@ -54,6 +55,12 @@ func (m Model) viewSplash() string {
 	// first run, the card data counting in.
 	if m.notice != "" {
 		lines = append(lines, "", dim.Render(m.notice))
+	}
+
+	// The big logo in place of the name, where it fits: across, with a
+	// margin either side, and down, with the rest under it.
+	if m.width >= logoWidth()+4 && m.height >= len(lines)+logoHeight+2 {
+		lines = append(append(logo(), ""), lines[1:]...)
 	}
 
 	block := lipgloss.JoinVertical(lipgloss.Left, lines...)
