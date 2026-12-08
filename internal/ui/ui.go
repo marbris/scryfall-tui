@@ -8,6 +8,8 @@
 package ui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
@@ -58,6 +60,12 @@ type Model struct {
 	// hovered is the card whose rulings were last asked for, so a new card
 	// under the cursor — however it got there — is noticed.
 	hovered string
+
+	// cacheWalkAt is when the settings last read the cache's sizes, and
+	// cacheWalkDue that another read is waiting for the gap to end
+	// (cachewatch.go).
+	cacheWalkAt  time.Time
+	cacheWalkDue bool
 
 	// images are the pictures gx has fetched, by card; imageSeq does for
 	// them what hoverSeq does for rulings; kitty is what the terminal is
@@ -226,6 +234,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		updated.syncGlobalTags()
 		updated.resortInclusion()
 		updated.followStats()
+		// A download kept in the cache shows in the settings' sizes.
+		if writesCache(msg) {
+			cmd = tea.Batch(cmd, updated.cacheChanged())
+		}
 		if chosen {
 			cmd = tea.Batch(cmd, updated.shareChoice(before))
 		}
@@ -381,6 +393,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleCardStoreTick()
 	case settingsDoneMsg:
 		return m.handleSettingsDone(msg)
+	case cacheWalkMsg:
+		m.walkCache()
+		return m, nil
 	case updateCheckedMsg:
 		return m.handleUpdateChecked(msg)
 	case updateInstalledMsg:
