@@ -9,6 +9,7 @@ import (
 	"ttr/internal/cache"
 	"ttr/internal/deck"
 	"ttr/internal/keymap"
+	"ttr/internal/paths"
 	"ttr/internal/theme"
 )
 
@@ -290,13 +291,13 @@ func (v *settingsView) info(width int) []string {
 		}
 	case srowTheme:
 		body = []string{
-			"The colors everything is drawn in. Your own themes go in " + theme.Dir() + "; ttr theme edit <name> copies one there to start from.",
+			"The colors everything is drawn in. Your own themes go in " + paths.Tilde(theme.Dir()) + "; ttr theme edit <name> copies one there to start from.",
 			"enter drops down every theme",
 		}
 	case srowThemeChoice:
 		where := "Built in."
 		if !theme.IsBuiltin(r.name) {
-			where = "Yours, from " + theme.Dir() + "."
+			where = "Yours, from " + paths.Tilde(theme.Dir()) + "."
 		}
 		body = []string{
 			"A " + r.value + " theme. " + where,

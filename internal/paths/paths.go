@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 const app = "ttr"
@@ -96,6 +97,22 @@ func home() string {
 		return dir
 	}
 	return os.Getenv("HOME")
+}
+
+// Tilde is a path as it reads best to its owner: under the home directory it
+// starts with ~ (~/.config/ttr/themes), and anything else is left alone.
+func Tilde(path string) string {
+	h := home()
+	if h == "" || h == "/" {
+		return path
+	}
+	if path == h {
+		return "~"
+	}
+	if rel, ok := strings.CutPrefix(path, h+string(filepath.Separator)); ok {
+		return filepath.Join("~", rel)
+	}
+	return path
 }
 
 // ensure makes the directory and hands back the path either way. A failure

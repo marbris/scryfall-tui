@@ -181,3 +181,17 @@ func TestTheOldScryDirectoriesMoveToTheNewName(t *testing.T) {
 		t.Error("the old state directory was moved over a new one that has files")
 	}
 }
+
+func TestPathsUnderHomeAreShownWithTilde(t *testing.T) {
+	root := xdgHome(t)
+	for in, want := range map[string]string{
+		filepath.Join(root, ".config", "ttr", "themes"): filepath.Join("~", ".config", "ttr", "themes"),
+		root:              "~",
+		root + "x/themes": root + "x/themes", // only a whole directory name counts
+		"/usr/share/ttr":  "/usr/share/ttr",
+	} {
+		if got := Tilde(in); got != want {
+			t.Errorf("Tilde(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
