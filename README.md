@@ -106,7 +106,7 @@ played. The keys pressed are shown under the picture.
 
 ### 1. Copy a deck from Moxfield
 
-![Following WizardsOfTheCoast on Moxfield, finding the Ur-Dragon precon and copying it](https://raw.githubusercontent.com/marbris/tutor-media/6e2a633bdb5ad6781fa6455298b4cbba2b5da5fd/seq-01-moxfield.gif)
+![From the splash screen, following WizardsOfTheCoast on Moxfield, finding the Ur-Dragon precon and copying it](https://raw.githubusercontent.com/marbris/tutor-media/2d4ec7bd6688002ea1342671ad5727c285d40142/seq-01-moxfield.gif)
 
 `space d` opens the lists panel. `i` follows a Moxfield user, here WizardsOfTheCoast and their
 2,187 public decks (Moxfield takes a minute to list that many, cut from the video). `/` finds the
