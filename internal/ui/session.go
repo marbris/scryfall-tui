@@ -91,6 +91,10 @@ type session struct {
 	TagsByName bool `json:"tagsByName,omitempty"`
 	// TaggerFlat is Scryfall Tagger's smallest tags rather than its tree (tab).
 	TaggerFlat bool `json:"taggerFlat,omitempty"`
+	// GroupScale is the statistics' bars scaled per group (tab).
+	GroupScale bool `json:"groupScale,omitempty"`
+	// TagFilter is the statistics' tag rows narrowed by name (ctrl+/).
+	TagFilter string `json:"tagFilter,omitempty"`
 	// OpenTags is the Scryfall Tagger rows opened in the statistics.
 	OpenTags []string `json:"openTags,omitempty"`
 	// OpenGroups is the statistics groups opened from their heading.
@@ -117,7 +121,8 @@ func loadSession() session {
 // a few keystrokes tomorrow, and a dialogue about it on the way out would
 // cost more.
 func (m Model) saveSession() {
-	s := session{Editing: -1, LastTag: m.lastTag, TagsByName: m.stats.tagsByName, TaggerFlat: m.stats.taggerFlat}
+	s := session{Editing: -1, LastTag: m.lastTag, TagsByName: m.stats.tagsByName, TaggerFlat: m.stats.taggerFlat,
+		GroupScale: m.stats.groupScale, TagFilter: m.stats.tagFilter}
 	st := m.stats
 	s.Stats = statsSession{Open: st.open, Editing: st.editing, Group: st.group, Label: st.label, Path: st.path, Odds: st.odds}
 	for path := range m.stats.openTags {
@@ -222,6 +227,8 @@ func (m *Model) restore() tea.Cmd {
 	m.lastTag = s.LastTag
 	m.stats.tagsByName = s.TagsByName
 	m.stats.taggerFlat = s.TaggerFlat
+	m.stats.groupScale = s.GroupScale
+	m.stats.tagFilter = s.TagFilter
 	if len(s.OpenTags) > 0 {
 		m.stats.openTags = map[string]bool{}
 		for _, path := range s.OpenTags {

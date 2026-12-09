@@ -211,6 +211,21 @@ func TestARenamedActionStillMoves(t *testing.T) {
 	}
 }
 
+func TestTheOldFilterKeysAreRetiredQuietly(t *testing.T) {
+	// b, B and ctrl+/ went in 11.6.0: esc, space b and space /.
+	isolate(t)
+	write(t, `{"global": {"clear-filters": "b", "clear-all-filters": "B"}, "cards": {"filter-all": "ctrl+_"}}`)
+	if err := Load(); err != nil {
+		t.Fatalf("a retired action warned: %v", err)
+	}
+	if Lookup(Global, "b") != "" || Lookup(Cards, "ctrl+_") != "" {
+		t.Error("an old filter key still does something")
+	}
+	if Lookup(Leader, "/") != LeaderFilterAll || Lookup(Leader, "b") != LeaderClearAll || Lookup(Stats, "ctrl+_") != StatsTagFilter {
+		t.Error("the new keys aren't where they should be")
+	}
+}
+
 func TestARetiredActionIsIgnoredQuietly(t *testing.T) {
 	// ctrl+t kept a list's filter in 11.2.0 only; T f does now.
 	isolate(t)

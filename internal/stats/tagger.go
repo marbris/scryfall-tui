@@ -35,7 +35,9 @@ const pathSep = "/"
 //
 // flat lists the smallest tags instead: the ones Tagger gave the cards
 // themselves, not the families above them, in one level. See flatTaggerRows.
-func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool, flat bool) []Row {
+//
+// filter, when set, is every tag at any depth whose name has it in, flat.
+func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool, flat bool, filter string) []Row {
 	tg := tagger.Current()
 	if tg == nil {
 		return nil
@@ -95,6 +97,13 @@ func taggerRows(rowSource, counted []deck.Card, open, keep map[string]bool, flat
 	}
 
 	var rows []Row
+	if filter = strings.ToLower(strings.TrimSpace(filter)); filter != "" {
+		rows = matchingTaggerRows(tg, base, count, keep, filter)
+		if strings.Contains(untaggedLabel, filter) && (untagged > 0 || keep[untaggedLabel]) {
+			rows = append(rows, TaggerRow(untaggedLabel))
+		}
+		return rows
+	}
 	if flat {
 		rows = flatTaggerRows(tg, rowSource, base, count, keep)
 	}
@@ -143,6 +152,42 @@ func flatTaggerRows(tg *tagger.Data, rowSource []deck.Card, base, count map[int]
 	for t := range own {
 		_, kept := keptPath[tg.Tags[t].Label]
 		if base[t] > 0 && (count[t] > 0 || kept) {
+			tags = append(tags, t)
+		}
+	}
+	sort.Slice(tags, func(a, b int) bool {
+		if count[tags[a]] != count[tags[b]] {
+			return count[tags[a]] > count[tags[b]]
+		}
+		if base[tags[a]] != base[tags[b]] {
+			return base[tags[a]] > base[tags[b]]
+		}
+		return tg.Tags[tags[a]].Label < tg.Tags[tags[b]].Label
+	})
+	rows := make([]Row, 0, len(tags))
+	for _, t := range tags {
+		path := tg.Tags[t].Label
+		if p, ok := keptPath[path]; ok {
+			path = p
+		}
+		rows = append(rows, taggerRow(path))
+	}
+	return rows
+}
+
+// matchingTaggerRows is every tag the cards have, at any depth, whose name
+// has filter in: the most counted first, by its tag alone (or its path in
+// the filter, as flatTaggerRows does).
+func matchingTaggerRows(tg *tagger.Data, base, count map[int]int, keep map[string]bool, filter string) []Row {
+	keptPath := map[string]string{}
+	for k := range keep {
+		keptPath[k[strings.LastIndex(k, pathSep)+1:]] = k
+	}
+	var tags []int
+	for t := range base {
+		label := tg.Tags[t].Label
+		_, kept := keptPath[label]
+		if base[t] > 0 && (count[t] > 0 || kept) && strings.Contains(strings.ToLower(label), filter) {
 			tags = append(tags, t)
 		}
 	}

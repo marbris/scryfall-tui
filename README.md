@@ -321,7 +321,8 @@ f:commander  kw:flying  set:mh3  otag:ramp  is:commander  !"sol ring"
   rest of the query still runs.
 - `tab` after `otag:` or `ctag:` completes the name. `up` and `down` go through earlier queries.
 - `ctrl+o` and `ctrl+r` choose the order (EDHREC rank unless you change it), and the first 1,000
-  cards are kept; the header says how many matched.
+  cards are kept (`search_limit` in the settings file); when more matched, the header says how many
+  and which order chose them.
 - `alt+enter` sends the query to Scryfall instead.
 
 Until the first download has landed, or with it turned off in the settings, searches go to
@@ -329,10 +330,11 @@ Scryfall. A card newer than the last download is still found when a deck names i
 
 ### Filtering and sorting
 
-`/` narrows the list in front of you as you type, and `ctrl+/` narrows every list on screen at once.
+`/` narrows the list in front of you as you type, and `space /` narrows every list on screen at once.
 Plain words match the name, the text, the type line and the tags. It takes the same syntax as a
-search, plus `tag:` for your own tags (the global ones included) and `ctag:` for a filter kept as a
-tag. `b` clears this list's filters, `B` every list's.
+search (`ctag:`, a filter kept as a tag, included), plus `tag:` for your own tags (the global ones
+included), which only a list has. `esc` clears this list's filters a step at a time, `space b` every
+list's.
 
 Every list has two sorts. `.` cycles the first one, which fills the column on the right: mana value,
 color, type, power, toughness, EDHREC rank, price, rarity, inclusion, name (and the order the cards
@@ -447,7 +449,8 @@ the list and the bars narrow to the cards that match.
 | `ctrl+b` | clear the filter |
 | `ctrl+p` | the odds of at least one card from each row in your opening seven; again for two, three, four |
 | `ctrl+t` | show the row among your tags, or take it out |
-| `tab` | on your tags: sort by name or count · on Scryfall Tagger: the smallest tags, or the tree |
+| `tab` | on your tags: sort by name or count · on Scryfall Tagger: the smallest tags, or the tree · anywhere else: each group's bars to its own longest (as filtered), or every group on one scale. The headings say which |
+| `ctrl+/` | narrow the tag rows (yours, the computed ones, Scryfall Tagger's) to a part of a name |
 | `s` | close the statistics |
 
 The list keeps its own keys while they're open: `j` `k` move through the cards, `a` `x` add and
@@ -592,8 +595,7 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 | `gg` `G` | first / last row |
 | `K` `J` | scroll the info panel |
 | `F` | filter by a tag of the highlighted card |
-| `b` `B` | clear this list's filters / every list's filters |
-| `esc` | back out one step |
+| `esc` | back out one step (clears the filters, one at a time) |
 | `space` | the menu |
 | `?` | show the keys |
 | `q` | quit |
@@ -602,7 +604,7 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 
 | Key | Does |
 | --- | --- |
-| `/` `ctrl+/` | filter this list / every list as you type |
+| `/` | filter this list as you type |
 | `.` `>` | next / previous first sort |
 | `,` `<` | next / previous second sort |
 | `alt+.` `alt+,` | reverse the first / second sort |
@@ -680,11 +682,12 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 | `g` | a goldfish game of this list |
 | `n` | copy this panel |
 | `x` `o` `u` | close this panel / close the others / bring back the last closed |
+| `c` | the settings |
 | `.` | sort every other list like this one, at the same place |
+| `/` `b` | filter every list as you type / clear every list's filters |
 | `w` | commit every list with changes |
 | `s` | sync with the git remote |
 | `t` | this list lends its tags to the global tags, or stops |
-| `c` | the settings |
 
 `gd` jumps to the editing list, and `e` `E` choose it.
 
@@ -713,8 +716,9 @@ change nothing until you uncomment a line. Settings files may have `//` comments
 - `~/.config/ttr/keys.json`: rebind any key. `ttr keys --defaults` prints the whole keymap. A clash
   is reported on start, and that scope keeps its defaults until it's fixed.
 - `~/.config/ttr/config.json`: which sorts `.` and `,` step through, in what order, and which way
-  each one starts; and `otag_prefix`, what `T o` and `T O` put in front of a Scryfall Tagger tag
-  (`otag-` unless you change it, `""` for nothing).
+  each one starts; `otag_prefix`, what `T o` and `T O` put in front of a Scryfall Tagger tag
+  (`otag-` unless you change it, `""` for nothing); and `search_limit`, how many cards a search
+  keeps, in the order it asked for (1000 unless you change it).
 - Themes: `ttr theme` lists them, and `ttr theme <name>` switches. Dark: gruvbox, nord, tokyonight,
   dracula, catppuccin-mocha. Light: gruvbox-light, catppuccin-latte. `terminal`, the default, uses
   your terminal's own colors. Any other theme sets the terminal's background to its own while ttr

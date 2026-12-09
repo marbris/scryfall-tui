@@ -73,7 +73,8 @@ func initTemplates() ([]template, error) {
 	sortDefaults := ui.SortDefaults()
 	otag := config.DefaultOtagPrefix
 	cfg := config.Config{
-		OtagPrefix: &otag,
+		OtagPrefix:  &otag,
+		SearchLimit: config.DefaultSearchLimit,
 		Theme:      theme.DefaultName,
 		Sync:       &config.Sync{Remote: "git@github.com:you/mtg-decks.git", Branch: "main"},
 		Sort:       &sortDefaults,
@@ -104,6 +105,8 @@ ships. "direction" is which way each starts, "asc" or "desc".
 
 "otag_prefix" goes in front of a Scryfall Tagger tag when T o or T O tags
 your cards by it: removal becomes otag-removal. "" for none.
+
+"search_limit" is how many cards a search keeps, in the order it asked for.
 
 "sync" is where ttr sync pushes your decks; set it with ttr sync remote.
 Note that ttr theme and ttr sync rewrite this file, and drop its comments.`

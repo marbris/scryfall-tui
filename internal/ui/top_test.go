@@ -19,7 +19,6 @@ func TestThePanelsStayPutWhateverTheTopLinesSay(t *testing.T) {
 	states := map[string]Model{
 		"plain":      base,
 		"a notice":   noticed,
-		"? on":       expanded,
 		"the leader": drive(base, "space"),
 		"the i bar":  drive(base, "i"),
 		"the T menu": drive(base, "T"),
@@ -68,33 +67,56 @@ func TestTheCompletionListIsNextToTheBarYouTypeIn(t *testing.T) {
 	}
 }
 
-func TestWithKeysOnTheLeaderMenuSharesTheKeysLine(t *testing.T) {
+func TestWithKeysOnTheLeaderMenuStandsAboveTheKeysLine(t *testing.T) {
 	m := withCards(sized(80, 30), "f", sample(), sortArrival)
 	m.hintsExpanded = true
 
-	lines := strings.Split(topBlock(m), "\n")
+	block := topBlock(m)
+	lines := strings.Split(block, "\n")
 	if !strings.Contains(lines[0], "space:") {
-		t.Errorf("the leader's menu doesn't lead the keys line: %q", lines[0])
+		t.Errorf("the leader's menu doesn't lead the top: %q", lines[0])
 	}
-	if !strings.Contains(topBlock(m), "q quit") {
-		t.Errorf("q quit gave way to the leader's menu:\n%s", topBlock(m))
+	for _, want := range []string{"q quit", "u undo close", "o only", "t lend tags"} {
+		if !strings.Contains(block, want) {
+			t.Errorf("%q isn't in the top with ? on:\n%s", want, block)
+		}
 	}
+	height := m.topHeight()
 
-	// With a notice up, the keys line keeps to its line, and the leader's
-	// last entries give way to ? and q.
+	// A notice takes a line of its own, and the panels don't move for it.
 	m.notice = "+1 Sol Ring"
-	lines = strings.Split(topBlock(m), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[0], "q quit") || !strings.Contains(lines[1], "Sol Ring") {
-		t.Errorf("the keys and the notice don't share the two lines:\n%s", topBlock(m))
+	block = topBlock(m)
+	lines = strings.Split(block, "\n")
+	if !strings.Contains(lines[len(lines)-1], "Sol Ring") || !strings.Contains(lines[len(lines)-2], "q quit") {
+		t.Errorf("the notice isn't under the keys:\n%s", block)
+	}
+	if m.topHeight() != height {
+		t.Errorf("a notice moved the panels with ? on: %d lines, then %d", height, m.topHeight())
 	}
 }
 
-func TestTheLeaderMenuFitsTheTwoLines(t *testing.T) {
-	m := drive(withCards(sized(80, 30), "f", sample(), sortArrival), "space")
+func TestTheLeaderMenuIsInItsThreeGroups(t *testing.T) {
+	// At 120 columns two rows hold it: making and taking away panels, then
+	// changing every list.
+	m := drive(withCards(sized(120, 30), "f", sample(), sortArrival), "space")
 	if got := len(m.leaderBarLines()); got > topRows {
-		t.Errorf("at 80 columns the leader's menu takes %d lines:\n%s", got, topBlock(m))
+		t.Errorf("at 120 columns the leader's menu takes %d lines:\n%s", got, topBlock(m))
 	}
-	if !strings.Contains(topBlock(m), "only") {
-		t.Errorf("the menu lost its last entry:\n%s", topBlock(m))
+	// At 80 each group has a row: nothing lost, nothing split.
+	m = drive(withCards(sized(80, 30), "f", sample(), sortArrival), "space")
+	lines := m.leaderBarLines()
+	if len(lines) != 3 {
+		t.Fatalf("at 80 columns the menu takes %d lines, want a row a group:\n%s", len(lines), topBlock(m))
+	}
+	for i, want := range [][]string{
+		{"f find", "d decks", "r rules", "c settings", "g goldfish", "n copy", "u undo close"},
+		{"x close", "o only"},
+		{"w commit all", "s git push", ". sort all", "/ filter", "b clear all", "t lend tags"},
+	} {
+		for _, w := range want {
+			if !strings.Contains(stripANSI(lines[i]), w) {
+				t.Errorf("row %d lacks %q: %q", i+1, w, stripANSI(lines[i]))
+			}
+		}
 	}
 }

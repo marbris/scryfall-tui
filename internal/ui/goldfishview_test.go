@@ -70,11 +70,11 @@ func TestNarrowingByACategoryHidesTheGamesOtherCards(t *testing.T) {
 	if len(m.statList().statFilter) != 0 || len(v.order()) != 8 {
 		t.Errorf("esc left filter %v, %d cards shown", m.statList().statFilter, len(v.order()))
 	}
-	// b clears it too.
+	// space b clears it too.
 	narrowTo(m, "Land")
-	m = drive(m, "b")
+	m = drive(m, "space", "b")
 	if len(m.statList().statFilter) != 0 {
-		t.Error("b didn't clear the game's narrowing")
+		t.Error("space b didn't clear the game's narrowing")
 	}
 }
 

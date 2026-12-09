@@ -28,6 +28,21 @@ type Config struct {
 	// yours: T o and T O tag by removal as otag-removal. A pointer, so ""
 	// (no prefix at all) isn't mistaken for unset.
 	OtagPrefix *string `json:"otag_prefix,omitempty"`
+	// SearchLimit is how many cards a search over the cards on disk keeps,
+	// in its order. 0 (unset) is DefaultSearchLimit.
+	SearchLimit int `json:"search_limit,omitempty"`
+}
+
+// DefaultSearchLimit is how many cards a local search keeps when config.json
+// doesn't say.
+const DefaultSearchLimit = 1000
+
+// Limit is the search limit in force: the one set, or the default.
+func (c Config) Limit() int {
+	if c.SearchLimit <= 0 {
+		return DefaultSearchLimit
+	}
+	return c.SearchLimit
 }
 
 // DefaultOtagPrefix is the otag prefix when config.json doesn't set one.

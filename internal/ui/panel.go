@@ -148,10 +148,13 @@ type panel struct {
 	filterBefore string
 	filterInput  textinput.Model
 	// filterAll means the prompt narrows every list of cards, not just this
-	// one (ctrl+/). filterAllBefore is each list's own filter from before,
+	// one (space /). filterAllBefore is each list's own filter from before,
 	// by panel id, so esc can put every one back.
 	filterAll       bool
 	filterAllBefore map[int]string
+	// filterStats means the prompt narrows the statistics' tag rows
+	// (ctrl+/ with them up), not the list.
+	filterStats bool
 
 	// asking is the one-line prompt — a new deck's name, a rename, a URL
 	// to follow — open only while you're answering it.
@@ -425,7 +428,9 @@ func (p *panel) headerRows() [][]string {
 	}
 	if l := p.cardsView(); l != nil {
 		order := ""
-		if l.deck == nil && p.kind == KindFind {
+		// The order a search asked for only decides which cards came back
+		// when more matched than were kept; a whole answer has no such cut.
+		if l.deck == nil && p.kind == KindFind && l.matched > l.total() {
 			order = p.queryOrderLabel()
 		}
 		return l.headerRows(order)

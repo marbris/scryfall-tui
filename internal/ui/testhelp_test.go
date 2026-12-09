@@ -115,6 +115,15 @@ func messages(cmd tea.Cmd) []tea.Msg {
 	return out
 }
 
+// unfilter drops the focused list's text filter and statistics filter, as
+// b did before 11.6.0 (esc takes them a step at a time).
+func unfilter(m Model) Model {
+	p := m.ws.current()
+	clearStatFilter(p.countedList())
+	p.clearFilter()
+	return m
+}
+
 func mkReader(s string) *strings.Reader { return strings.NewReader(s) }
 
 func mtgCard(cost string) mtg.Card { return mtg.Card{ManaCost: cost} }

@@ -29,27 +29,37 @@ import (
 
 // leaderCmd is one entry in the menu the leader raises.
 type leaderCmd struct {
+	group  int
 	action keymap.Action
 	what   string
 	run    func(*Model)
 }
 
-// leaderMenu is the menu, in the order it's shown: making panels, then
-// getting rid of them, then moving among them.
+// The leader menu's groups, each drawn on a row (or more) of its own.
+const (
+	leaderMaking   = iota // panels opened
+	leaderRemoving        // panels taken away
+	leaderChanging        // what's in the panels, all of them at once
+)
+
+// leaderMenu is the menu, in the order it's shown, a group at a time:
+// making panels, then getting rid of them, then changing every list at once.
 var leaderMenu = []leaderCmd{
-	{keymap.LeaderFind, "find", func(m *Model) { m.ws.open(KindFind) }},
-	{keymap.LeaderDecks, "decks", nil}, // opens the list and checks it, so it needs a command
-	{keymap.LeaderRules, "rules", nil}, // needs a command, so it is run below
-	{keymap.LeaderCopy, "copy", func(m *Model) { m.copyPanel() }},
-	{keymap.LeaderSync, "git push", nil},        // hands back a command, so it is run below
-	{keymap.LeaderCommitAll, "commit all", nil}, // so does this
-	{keymap.LeaderSettings, "settings", func(m *Model) { m.openSettings() }},
-	{keymap.LeaderClose, "close", func(m *Model) { m.ws.close() }},
-	{keymap.LeaderUndoClose, "undo close", func(m *Model) { m.ws.restoreClosed() }},
-	{keymap.LeaderOnly, "only", func(m *Model) { m.ws.only() }},
-	{keymap.LeaderLendTags, "lend tags on/off", func(m *Model) { m.toggleLending() }},
-	{keymap.LeaderGoldfish, "goldfish", func(m *Model) { m.goldfish() }},
-	{keymap.LeaderAlignSort, "sort all", func(m *Model) { m.alignSorts() }},
+	{leaderMaking, keymap.LeaderFind, "find", func(m *Model) { m.ws.open(KindFind) }},
+	{leaderMaking, keymap.LeaderDecks, "decks", nil}, // opens the list and checks it, so it needs a command
+	{leaderMaking, keymap.LeaderRules, "rules", nil}, // needs a command, so it is run below
+	{leaderMaking, keymap.LeaderSettings, "settings", func(m *Model) { m.openSettings() }},
+	{leaderMaking, keymap.LeaderGoldfish, "goldfish", func(m *Model) { m.goldfish() }},
+	{leaderMaking, keymap.LeaderCopy, "copy", func(m *Model) { m.copyPanel() }},
+	{leaderMaking, keymap.LeaderUndoClose, "undo close", func(m *Model) { m.ws.restoreClosed() }},
+	{leaderRemoving, keymap.LeaderClose, "close", func(m *Model) { m.ws.close() }},
+	{leaderRemoving, keymap.LeaderOnly, "only", func(m *Model) { m.ws.only() }},
+	{leaderChanging, keymap.LeaderCommitAll, "commit all", nil}, // hands back a command, so it is run below
+	{leaderChanging, keymap.LeaderSync, "git push", nil},        // so does this
+	{leaderChanging, keymap.LeaderAlignSort, "sort all", func(m *Model) { m.alignSorts() }},
+	{leaderChanging, keymap.LeaderFilterAll, "filter", func(m *Model) { m.filterEveryList() }},
+	{leaderChanging, keymap.LeaderClearAll, "clear all", func(m *Model) { m.clearAllFilters() }},
+	{leaderChanging, keymap.LeaderLendTags, "lend tags", func(m *Model) { m.toggleLending() }},
 }
 
 // handleLeader runs the command a key names. A key that names nothing
@@ -290,14 +300,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			run()
 		}
 
-	case keymap.GlobalClearFilter:
-		// Clear the narrowings on the list in front of you — the text filter
-		// and the statistics categories both — at once, where esc takes them
-		// a step at a time.
-		m.clearActiveFilters()
-	case keymap.GlobalClearAll:
-		m.clearAllFilters()
-
 	case keymap.GlobalQuit:
 		return m.tryQuit()
 	}
@@ -332,6 +334,8 @@ func (m *Model) escStep(p *panel) (string, func()) {
 		return "clear /filter", func() { p.clearFilter() }
 	case p.countedList() != nil && len(p.countedList().statFilter) > 0:
 		return "clear stats-filter", func() { clearStatFilter(p.countedList()) }
+	case m.stats.open && m.stats.tagFilter != "":
+		return "clear the tags' filter", func() { m.stats.tagFilter = "" }
 	case len(p.stack) > 1:
 		label := "back"
 		if _, ok := p.stack[len(p.stack)-2].(*deckList); ok {
@@ -504,6 +508,7 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		p.filtering = false
 		p.filterAll = false
+		p.filterStats = false
 		p.filterInput.Blur()
 		return m, nil
 
@@ -512,6 +517,11 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// opened, rather than leaving a half-typed narrowing in place.
 		p.filtering = false
 		p.filterInput.Blur()
+		if p.filterStats {
+			p.filterStats = false
+			m.stats.tagFilter = p.filterBefore
+			return m, nil
+		}
 		if p.filterAll {
 			p.filterAll = false
 			for _, q := range m.ws.panels {
@@ -529,7 +539,7 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case "tab", "shift+tab":
 		// Finishes a tag:, ctag: or otag: being typed; otherwise nothing.
-		if !m.canCompleteInFilter(p) {
+		if p.filterStats || !m.canCompleteInFilter(p) {
 			return m, nil
 		}
 		delta := 1
@@ -543,6 +553,10 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if s := msg.String(); s != "tab" && s != "shift+tab" {
 		p.filterInput, cmd = p.filterInput.Update(msg)
 	}
+	if p.filterStats {
+		m.stats.tagFilter = p.filterInput.Value()
+		return m, cmd
+	}
 	if p.filterAll {
 		for _, q := range m.ws.panels {
 			if q.cardsView() != nil {
@@ -555,8 +569,29 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// filterEveryList is space /: the / prompt for every list of cards, raised
+// on the focused one, or on the first list of cards when the focus is on
+// something else (the decks panel, say).
+func (m *Model) filterEveryList() {
+	p := m.ws.current()
+	if p == nil || p.cardsView() == nil {
+		for i, q := range m.ws.panels {
+			if q.cardsView() != nil {
+				m.ws.focus(i)
+				p = q
+				break
+			}
+		}
+	}
+	if p == nil || p.cardsView() == nil {
+		m.notice = "no list of cards to filter"
+		return
+	}
+	m.openFilterAll(p, p.cardsView())
+}
+
 // openFilterAll raises the / prompt to narrow every list of cards with the
-// same query. ctrl+/. It starts from this list's filter, and remembers every
+// same query. space /. It starts from this list's filter, and remembers every
 // list's own so esc can undo the lot.
 func (m *Model) openFilterAll(p *panel, l *cardList) {
 	p.openFilter(l.filter)

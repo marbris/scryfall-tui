@@ -262,11 +262,6 @@ func (m Model) panelHintGroups(p *panel) []hintGroup {
 	}
 	nav = append(nav, viewNav...)
 
-	// b clears the narrowings, but only earns a hint while there is one to
-	// clear — otherwise it is a key that does nothing, offered next to esc.
-	if m.focusNarrowed() {
-		nav = append(nav, hint("clear filters/all", keymap.Global, keymap.GlobalClearFilter, keymap.GlobalClearAll))
-	}
 	if esc, _ := (&m).escStep(p); esc != "" {
 		nav = append(nav, hint(esc, keymap.Global, keymap.GlobalBack))
 	}
@@ -452,6 +447,9 @@ func (m Model) barKeys(p *panel) [][2]string {
 // being typed, where it completes.
 func (m Model) filterKeys(p *panel) [][2]string {
 	var out [][2]string
+	if p.filterStats {
+		return [][2]string{{"enter", "keep the tags' filter"}, {"esc", "put back the filter before"}}
+	}
 	if m.canCompleteInFilter(p) {
 		out = append(out, [2]string{"tab shift+tab", "complete the tag"})
 	}
@@ -624,8 +622,18 @@ func (m Model) statsHints() [][2]string {
 		if m.stats.taggerFlat {
 			view = "tags as a tree"
 		}
-		keys = append(keys, hint(view, keymap.Stats, keymap.StatsTagOrder))
+		if m.stats.tagFilter == "" {
+			keys = append(keys, hint(view, keymap.Stats, keymap.StatsTagOrder))
+		}
 	}
+	if !m.onTags() && !m.onTagger() {
+		scale := "bars per group"
+		if m.stats.groupScale {
+			scale = "bars on one scale"
+		}
+		keys = append(keys, hint(scale, keymap.Stats, keymap.StatsTagOrder))
+	}
+	keys = append(keys, hint("filter the tags", keymap.Stats, keymap.StatsTagFilter))
 	if branch, open := m.onBranch(); branch {
 		kind := "tags"
 		if r, _ := m.statUnder(); r.Group == stats.TypeGroup {

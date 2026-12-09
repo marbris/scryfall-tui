@@ -555,8 +555,11 @@ func (m Model) topLines() []string {
 		lines = indent(m.fishMoveBarLines())
 	default:
 		notice := m.viewNotice()
-		lines = indent(m.keyLines(notice == ""))
-		if notice != "" {
+		lines = indent(m.keyLines())
+		// With ? on the leader's menu stands above the keys and the
+		// notice keeps a line of its own, so the top holds its height
+		// while ? stays on, notice or not.
+		if notice != "" || len(lines) > 1 {
 			lines = append(lines, " "+notice)
 		}
 	}
@@ -614,22 +617,78 @@ func (m Model) viewLeaderBar() string {
 // The layout asks how tall this is, so past the two lines the top always
 // has, growing it takes room from the panels rather than pushing them off
 // the screen.
+//
+// The entries come in groups — making panels, taking them away, changing
+// every list at once — set apart by a bar, and a row breaks between groups
+// rather than inside one wherever a group fits on a row.
 func (m Model) leaderBarLines() []string {
-	return packStyled(leaderParts(), leaderSep(), maxInt(m.width-2, 1))
+	return packGroups(leaderGroups(), maxInt(m.width-2, 1))
+}
+
+// packGroups packs groups of entries onto rows: whole groups side by side
+// while they fit, a bar between them, and a group wider than a row packed
+// onto rows of its own.
+func packGroups(groups [][]string, width int) []string {
+	bar := lipgloss.NewStyle().Foreground(theme.TextMuted).Render(" │ ")
+	var out []string
+	cur := ""
+	flush := func() {
+		if cur != "" {
+			out = append(out, cur)
+			cur = ""
+		}
+	}
+	for _, g := range groups {
+		joined := strings.Join(g, leaderSep())
+		switch {
+		case textWidth(joined) > width:
+			flush()
+			out = append(out, packStyled(g, leaderSep(), width)...)
+		case cur == "":
+			cur = joined
+		case textWidth(cur)+textWidth(bar)+textWidth(joined) <= width:
+			cur += bar + joined
+		default:
+			flush()
+			cur = joined
+		}
+	}
+	flush()
+	return out
 }
 
 // leaderParts is the leader's menu, an entry each: the key, and what it does.
 func leaderParts() []string {
+	var parts []string
+	for _, g := range leaderGroups() {
+		parts = append(parts, g...)
+	}
+	return parts
+}
+
+// leaderGroups is the leader's menu in its groups, an entry each.
+func leaderGroups() [][]string {
 	key := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true)
 	what := lipgloss.NewStyle().Foreground(theme.Text)
 
-	var parts []string
+	var groups [][]string
 	for _, c := range leaderMenu {
-		if k := keymap.Hint(keymap.Leader, c.action); k != "" {
-			parts = append(parts, key.Render(k)+" "+what.Render(c.what))
+		k := keymap.Hint(keymap.Leader, c.action)
+		if k == "" {
+			continue
+		}
+		for len(groups) <= c.group {
+			groups = append(groups, nil)
+		}
+		groups[c.group] = append(groups[c.group], key.Render(k)+" "+what.Render(c.what))
+	}
+	var out [][]string
+	for _, g := range groups {
+		if len(g) > 0 {
+			out = append(out, g)
 		}
 	}
-	return parts
+	return out
 }
 
 func leaderSep() string {
@@ -640,19 +699,19 @@ func leaderSep() string {
 // the leader itself, so it reads as what to press first — "space: f find
 // · d decks · …" — without having to press it to find out.
 func (m Model) leaderReference(width int) []string {
-	return packStyled(m.leaderReferenceParts(), leaderSep(), width)
+	return packGroups(m.leaderReferenceGroups(), width)
 }
 
-// leaderReferenceParts is the same, an entry each.
-func (m Model) leaderReferenceParts() []string {
+// leaderReferenceGroups is the same, in the menu's groups.
+func (m Model) leaderReferenceGroups() [][]string {
 	lead := keymap.Hint(keymap.Global, keymap.GlobalLeader)
-	parts := leaderParts()
-	if lead == "" || len(parts) == 0 {
+	groups := leaderGroups()
+	if lead == "" || len(groups) == 0 {
 		return nil
 	}
 	head := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true).Render(lead + ":")
-	parts[0] = head + " " + parts[0]
-	return parts
+	groups[0][0] = head + " " + groups[0][0]
+	return groups
 }
 
 // topHeight is how many rows the top of the screen takes: two, unless a
@@ -662,14 +721,12 @@ func (m Model) topHeight() int {
 }
 
 // keyLines is the keys line: the two keys that reach everything else, or a
-// focused bar's own keys. It is one line, or two when spare is set — when no
-// notice wants the second.
+// focused bar's own keys.
 //
-// With ? on, the leader's menu leads it: the panels carry their own keys,
-// and the leader's are the ones that belong to none of them. ? and q always
-// show, at the end; the leader's last entries give way to them when the
-// line runs out, since pressing the leader shows its whole menu anyway.
-func (m Model) keyLines(spare bool) []string {
+// With ? on, the leader's menu stands above it, a row per group: the panels
+// carry their own keys, and the leader's are the ones that belong to none
+// of them.
+func (m Model) keyLines() []string {
 	width := maxInt(m.width-2, 1)
 	// One group, one row: no state offers more than that here. Cut to one
 	// regardless, so the line can't grow the block.
@@ -677,18 +734,7 @@ func (m Model) keyLines(spare bool) []string {
 	if !m.hintsExpanded || m.barFocused() || m.picking() != nil {
 		return keys
 	}
-	most := 1
-	if spare {
-		most = 2
-	}
-	parts := m.leaderReferenceParts()
-	for n := len(parts); n >= 0; n-- {
-		lines := packStyled(append(parts[:n:n], keys[0]), leaderSep(), width)
-		if len(lines) <= most {
-			return lines
-		}
-	}
-	return keys
+	return append(m.leaderReference(width), keys...)
 }
 
 // barFocused reports whether a search bar, or the i bar, has the cursor,

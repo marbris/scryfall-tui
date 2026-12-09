@@ -56,7 +56,7 @@ func TestTFKeepsTheSlashFilterAsATagAmongTheTags(t *testing.T) {
 	}
 
 	// It counts in the Tags group of the whole list, filter or not.
-	m = drive(m, "b", "s")
+	m = drive(unfilter(m), "s")
 	r, ok := findRow(m.statGroups(), "Tags", "real dorks")
 	if !ok || r.Count != 3 || r.Path != "ctag:real dorks" || r.Color != theme.ComputedTag {
 		t.Fatalf("the Tags row is %+v (found %v), want 3 creatures in the computed tags' colour", r, ok)
@@ -87,7 +87,7 @@ func TestATagKeptFromTheStatisticsKeepsBothFilters(t *testing.T) {
 		t.Fatalf("kept %+v", kept)
 	}
 	// Llanowar Elves and Elvish Mystic: creatures at one.
-	m = drive(m, "b")
+	m = unfilter(m)
 	r, ok := findRow(m.statGroups(), "Tags", "dorks")
 	if !ok || r.Count != 2 {
 		t.Fatalf("dorks counts %+v, want the 2 elves", r)
@@ -125,7 +125,7 @@ func TestAComputedTagShowsOnTheCardAndFPicksIt(t *testing.T) {
 	freshGlobalTags(t)
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
 	m = keepAs(t, slashFilter(m, "t:creature"), "dork")
-	m = drive(m, "b")
+	m = unfilter(m)
 	l := m.ws.current().cardsView()
 	l.selectByName("Llanowar Elves")
 	if info := stripANSI(strings.Join(l.info(60), "\n")); !strings.Contains(info, "dork") {
@@ -150,7 +150,7 @@ func TestKeepingTheSameNameReplacesIt(t *testing.T) {
 	freshGlobalTags(t)
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
 	m = keepAs(t, slashFilter(m, "t:creature"), "x")
-	m = keepAs(t, slashFilter(drive(m, "b"), "t:artifact"), "x")
+	m = keepAs(t, slashFilter(unfilter(m), "t:artifact"), "x")
 	if !strings.Contains(m.notice, "replaced") {
 		t.Errorf("notice %q doesn't say replaced", m.notice)
 	}
@@ -314,7 +314,7 @@ func TestWithTheStatisticsUpCtrlTIsOfferedByTheRowUnderIt(t *testing.T) {
 	}
 	m = keepAs(t, m, "rocks")
 	// On the computed tag's row: take it out.
-	m = drive(m, "b")
+	m = unfilter(m)
 	m = pointStat(t, m, "Tags", "rocks")
 	if view := stripANSI(m.View()); !strings.Contains(view, "take out of the tags") {
 		t.Errorf("not offered on the computed row:\n%s", view)
@@ -460,7 +460,7 @@ func TestCtagInTheSlashFilterIsTheComputedTag(t *testing.T) {
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
 	m = slashFilter(m, "t:creature")
 	m = keepAs(t, m, "Real Dorks")
-	m = drive(m, "b")
+	m = unfilter(m)
 
 	// Quoted for the space, in any case, as the tag's row counts.
 	m = slashFilter(m, `ctag:"real dorks"`)
@@ -468,7 +468,7 @@ func TestCtagInTheSlashFilterIsTheComputedTag(t *testing.T) {
 	if l.count() != 3 {
 		t.Fatalf("ctag: left %d cards, want the 3 creatures", l.count())
 	}
-	m = drive(m, "b")
+	m = unfilter(m)
 	m = slashFilter(m, `-ctag:"real dorks"`)
 	if l.count() != len(l.all)-3 {
 		t.Errorf("-ctag: left %d of %d cards", l.count(), len(l.all))
@@ -558,7 +558,7 @@ func TestCtrlTOnACategoryShowsItWithTheTags(t *testing.T) {
 	if l.count() != 3 {
 		t.Errorf("ctag:t:creature left %d cards", l.count())
 	}
-	m = drive(m, "b", "s")
+	m = drive(unfilter(m), "s")
 
 	// On the Creature row again it offers to take it out, and does.
 	m = pointStat(t, m, stats.TypeGroup, "Creature")

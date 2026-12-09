@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/cardstore"
+	"ttr/internal/config"
 	"ttr/internal/deck"
 	"ttr/internal/fetch"
 	"ttr/internal/keymap"
@@ -33,9 +34,13 @@ import (
 // maxResults is one Scryfall page, which is the whole result set kept.
 const maxResults = 175
 
-// maxLocal is how many cards a local search keeps, in its order. More is
+// maxLocal is how many cards a local search keeps, in its order, when
+// config.json sets no search_limit. More is
 // cheap to find but no use to scroll; the header says how many matched.
-const maxLocal = 1000
+const maxLocal = config.DefaultSearchLimit
+
+// searchLimit is config.json's search_limit, or maxLocal.
+func searchLimit() int { return config.Load().Limit() }
 
 // searchDoneMsg carries a finished search back to the panel that asked for
 // it. Panels are identified by id rather than by index because the row can
@@ -59,7 +64,7 @@ type searchDoneMsg struct {
 // searched, its ctag: words written out (searchable).
 func runLocalSearch(s *cardstore.Store, panelID int, q, asked, note, order, dir string) tea.Cmd {
 	return func() tea.Msg {
-		cards, total, unknown, err := searchStore(s, asked, order, dir, maxLocal)
+		cards, total, unknown, err := searchStore(s, asked, order, dir, searchLimit())
 		msg := searchDoneMsg{panel: panelID, query: q, cards: cards, total: total, local: true, unknown: unknown, err: err, note: note}
 		if err == nil && total == 0 {
 			msg.err = fetch.NotFound{}

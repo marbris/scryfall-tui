@@ -310,7 +310,8 @@ func TestCtrlRCyclesTheDirectionTheQueryAsksFor(t *testing.T) {
 func TestTheResultsHeaderShowsTheDirection(t *testing.T) {
 	m, p := typed(sized(120, 30), "t:elf")
 	m = drive(m, "ctrl+r", "enter")
-	m = answer(m, p, sample(), 4, nil)
+	// More matched than came back, so the order chose them.
+	m = answer(m, p, sample(), 400, nil)
 	if !strings.Contains(stripANSI(m.View()), p.queryOrder()+" ↑") {
 		t.Error("the results header does not say the order ran ascending")
 	}

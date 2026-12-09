@@ -196,7 +196,10 @@ func TestAGamesKeysAreOfferedWhereTheyWork(t *testing.T) {
 	cursorOn(t, m, "Forest", goldfish.Hand)
 	m = drive(m, "?")
 	// The leader's menu along the top has space u, "undo close".
-	shown := func(m Model) string { return strings.ReplaceAll(stripANSI(m.View()), "u undo close", "") }
+	shown := func(m Model) string {
+		view := strings.ReplaceAll(stripANSI(m.View()), "u undo close", "")
+		return strings.ReplaceAll(view, "/ filter · b clear all", "")
+	}
 	view := shown(m)
 	for _, want := range []string{"enter play", "m move to…", "d draw", "n next turn", "r look at", "M mulligan", "R start over", "K J half page"} {
 		if !strings.Contains(view, want) {

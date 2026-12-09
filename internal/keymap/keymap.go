@@ -75,8 +75,6 @@ const (
 	GlobalPrintingFace  Action = "printing.face"
 	GlobalHelp          Action = "help"
 	GlobalBack          Action = "back"
-	GlobalClearFilter   Action = "clear-filters"
-	GlobalClearAll      Action = "clear-all-filters"
 	GlobalQuit          Action = "quit"
 
 	ListDown   Action = "down"
@@ -92,7 +90,6 @@ const (
 	CardsSelect    Action = "select"
 	CardsSelectAll Action = "select-all"
 	CardsFilter    Action = "filter"
-	CardsFilterAll Action = "filter-all"
 	CardsAdd       Action = "add"
 	CardsAddTagged Action = "add-tagged"
 	CardsRemove    Action = "remove"
@@ -149,8 +146,11 @@ const (
 	PickDone Action = "done"
 
 	StatsTagOrder Action = "tag.order"
-	StatsExpand   Action = "expand"
-	StatsOtag     Action = "otag"
+	// StatsTagFilter is ctrl+/: the tag rows (yours, the computed ones, the
+	// otags and Scryfall Tagger's) narrowed to the names typed.
+	StatsTagFilter Action = "tag.filter"
+	StatsExpand    Action = "expand"
+	StatsOtag      Action = "otag"
 
 	LeaderFind      Action = "find"
 	LeaderDecks     Action = "decks"
@@ -165,6 +165,8 @@ const (
 	LeaderLendTags  Action = "lend-tags"
 	LeaderGoldfish  Action = "goldfish"
 	LeaderAlignSort Action = "align-sorts"
+	LeaderFilterAll Action = "filter-all"
+	LeaderClearAll  Action = "clear-all-filters"
 
 	GotoTop      Action = "top"
 	GotoEditing  Action = "editing"
@@ -249,8 +251,6 @@ var defaults = []binding{
 	{Global, GlobalStatsEdit, k("S")},
 	{Global, GlobalHelp, k("?")},
 	{Global, GlobalBack, k("esc")},
-	{Global, GlobalClearFilter, k("b")},
-	{Global, GlobalClearAll, k("B")},
 	{Global, GlobalQuit, k("q")},
 
 	{List, ListDown, k("j", "down")},
@@ -268,9 +268,6 @@ var defaults = []binding{
 	{Cards, CardsSort1Dir, k("alt+.")},
 	{Cards, CardsSort2Dir, k("alt+,")},
 	{Cards, CardsFilter, k("/")},
-	// ctrl+/: a terminal sends it as the same byte as ctrl+_, and that is
-	// the name it arrives under.
-	{Cards, CardsFilterAll, k("ctrl+_")},
 	{Cards, CardsSelect, k("v")},
 	{Cards, CardsSelectAll, k("V")},
 	{Cards, CardsAdd, k("a")},
@@ -323,12 +320,16 @@ var defaults = []binding{
 	{Stats, StatsOr, k("ctrl+o")},
 	{Stats, StatsNot, k("ctrl+n")},
 	{Stats, StatsDrop, k("ctrl+x")},
-	// ctrl+b is b, only for the statistics' own filter. A terminal sends
-	// ctrl+X as ctrl+x, so the shifted keys alt had can't move to ctrl.
+	// ctrl+b clears the statistics' own filter (b did both before 11.6.0).
+	// A terminal sends ctrl+X as ctrl+x, so the shifted keys alt had can't
+	// move to ctrl.
 	{Stats, StatsClear, k("ctrl+b")},
 	{Stats, StatsOddsNext, k("ctrl+p")},
 	{Stats, StatsClose, k("s")},
 	{Stats, StatsTagOrder, k("tab")},
+	// ctrl+/: a terminal sends it as the same byte as ctrl+_, and that is
+	// the name it arrives under. / is the list's; with ctrl, the statistics'.
+	{Stats, StatsTagFilter, k("ctrl+_")},
 	{Stats, StatsExpand, k("enter")},
 	{Stats, StatsOtag, k("ctrl+t")},
 
@@ -355,6 +356,9 @@ var defaults = []binding{
 	{Leader, LeaderLendTags, k("t")},
 	{Leader, LeaderGoldfish, k("g")},
 	{Leader, LeaderAlignSort, k(".")},
+	// space /: / for every list of cards at once (ctrl+/ before 11.6.0).
+	{Leader, LeaderFilterAll, k("/")},
+	{Leader, LeaderClearAll, k("b")},
 
 	{Goto, GotoTop, k("g")},
 	{Goto, GotoEditing, k("d")},
@@ -439,7 +443,11 @@ var retired = map[Scope]map[string]bool{
 	// odds.prev went with ctrl+p: ctrl+p steps on round to the counts.
 	Stats: {"back": true, "group.next": true, "group.prev": true, "odds.prev": true},
 	// ctrl+t on a list kept its filter as a tag in 11.2.0 only; T f does.
-	Cards: {"keep-filter": true},
+	// ctrl+/ filtered every list until 11.6.0; space / does.
+	Cards: {"keep-filter": true, "filter-all": true},
+	// b and B cleared the filters until 11.6.0: esc clears this list's a
+	// step at a time, space b every list's.
+	Global: {"clear-filters": true, "clear-all-filters": true},
 }
 
 // The keymap in force: each scope's actions and their keys, and the same

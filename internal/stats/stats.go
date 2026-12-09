@@ -615,6 +615,22 @@ func copies(e deck.Card) int {
 	return e.Qty
 }
 
+// nameFiltered is the rows whose label has filter in, any case. An empty
+// filter keeps them all.
+func nameFiltered(rows []Row, filter string) []Row {
+	filter = strings.ToLower(strings.TrimSpace(filter))
+	if filter == "" {
+		return rows
+	}
+	var out []Row
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Label), filter) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // Groups builds the category list from rowSource and counts it over
 // counted, the tags commonest first and Tagger's closed. See GroupsBy.
 func Groups(rowSource, counted []deck.Card) []Group {
@@ -640,6 +656,11 @@ type Options struct {
 	// TaggerFlat is tab on a Scryfall Tagger row: the tags the cards were
 	// given themselves, flat, rather than the tree from the top.
 	TaggerFlat bool
+	// TagFilter narrows the Tags and Scryfall Tagger groups to the rows
+	// whose name has it in (ctrl+/). Tagger's then lists every tag at any
+	// depth that matches, flat, since a match deep in the tree would hide
+	// under a folded parent.
+	TagFilter string
 }
 
 // ordered are the groups whose rows have an order of their own — the curve
@@ -671,13 +692,13 @@ var GroupOrder = []string{
 func GroupsBy(rowSource, counted []deck.Card, o Options) []Group {
 	tagsByName, openTags := o.TagsByName, o.Open
 	built := map[string][]Row{
-		"Tags":                     tagRows(rowSource, counted, tagsByName, openTags, o.Otags, o.Computed),
+		"Tags":                     nameFiltered(tagRows(rowSource, counted, tagsByName, openTags, o.Otags, o.Computed), o.TagFilter),
 		TypeGroup:                  typeRows(rowSource, openTags),
 		"Color (excl. lands)":      colorRows(),
 		"Mana Value (excl. lands)": cmcRows(),
 		"Rarity":                   rarityRows(rowSource),
 		"Price (USD)":              priceRows(),
-		TaggerGroup:                taggerRows(rowSource, counted, openTags, o.Keep, o.TaggerFlat),
+		TaggerGroup:                taggerRows(rowSource, counted, openTags, o.Keep, o.TaggerFlat, o.TagFilter),
 	}
 
 	out := make([]Group, 0, len(GroupOrder))

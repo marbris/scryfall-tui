@@ -199,21 +199,21 @@ func TestAddingCategoriesFoldsAndAndOr(t *testing.T) {
 	}
 }
 
-func TestBInTheStatisticsClearsBothFilters(t *testing.T) {
-	// The statistics leave b to the list: it clears the text filter and the
-	// categories together, as it does with the statistics closed.
+func TestSpaceBInTheStatisticsClearsBothFilters(t *testing.T) {
+	// space b clears the text filter and the categories together, and
+	// leaves the statistics up.
 	m := withCards(sized(120, 40), "d", deckSample(), sortArrival)
 	l := m.ws.current().cardsView()
 	m = drive(m, "/", "e", "l", "enter", "s", "enter", "ctrl+j", "ctrl+a")
 	if l.filter == "" || len(l.statFilter) == 0 {
 		t.Fatal("not narrowed both ways")
 	}
-	m = drive(m, "b")
+	m = drive(m, "space", "b")
 	if l.filter != "" || len(l.statFilter) != 0 {
-		t.Errorf("b left the filter %q and the categories %q", l.filter, l.statFilter.String())
+		t.Errorf("space b left the filter %q and the categories %q", l.filter, l.statFilter.String())
 	}
 	if !m.stats.open {
-		t.Error("b closed the statistics")
+		t.Error("space b closed the statistics")
 	}
 }
 
@@ -309,7 +309,7 @@ func TestShiftSCountsTheEditingDeck(t *testing.T) {
 	}
 }
 
-func TestShiftBClearsEveryList(t *testing.T) {
+func TestSpaceBClearsEveryList(t *testing.T) {
 	m := sized(200, 30)
 	m = withCards(m, "f", sample(), sortArrival)
 	search := m.ws.panels[0].cardsView()
@@ -320,9 +320,9 @@ func TestShiftBClearsEveryList(t *testing.T) {
 	if len(search.statFilter) == 0 || len(target.statFilter) == 0 {
 		t.Fatal("not both narrowed")
 	}
-	m = drive(m, "B")
+	m = drive(m, "space", "b")
 	if len(search.statFilter) != 0 || len(target.statFilter) != 0 {
-		t.Error("B left a list narrowed")
+		t.Error("space b left a list narrowed")
 	}
 }
 
@@ -855,7 +855,7 @@ func TestTheGroupsOpenFromTheirHeadings(t *testing.T) {
 	}
 	m = drive(m, "ctrl+a", "ctrl+k", "enter")
 	body = stripANSI(strings.Join(m.renderStats(60), "\n"))
-	if strings.Contains(body, "█") || !strings.Contains(body, "▸ Tags · 1 in filter") {
+	if strings.Contains(body, "█") || !strings.Contains(body, "▸ Tags · by count · 1 in filter") {
 		t.Errorf("Tags didn't fold, or doesn't say what's in the filter:\n%s", body)
 	}
 

@@ -395,19 +395,19 @@ func TestEscInThePromptPutsBackTheFilterItOpenedOn(t *testing.T) {
 	}
 }
 
-func TestBClearsTheFilterWithoutClosingThePanel(t *testing.T) {
+func TestEscClearsTheFilterWithoutClosingThePanel(t *testing.T) {
 	m := withCards(sized(120, 30), "f", sample(), sortArrival)
 	m = drive(m, "/", "e", "l", "f", "enter")
 	if m.ws.current().cardsView().count() != 2 {
 		t.Fatalf("the filter did not narrow the list: %d rows", m.ws.current().cardsView().count())
 	}
 
-	m = drive(m, "b")
+	m = drive(m, "esc")
 	if got := m.ws.current().cardsView().filter; got != "" {
-		t.Errorf("b left the filter %q in place", got)
+		t.Errorf("esc left the filter %q in place", got)
 	}
 	if m.ws.count() != 1 {
-		t.Error("b closed the panel instead of clearing the filter")
+		t.Error("esc closed the panel instead of clearing the filter")
 	}
 	if m.ws.current().cardsView().count() != 4 {
 		t.Error("clearing the filter did not put the whole list back")
