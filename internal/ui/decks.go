@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/deck"
+	"ttr/internal/keymap"
 	"ttr/internal/moxfield"
 	"ttr/internal/mtg"
 )
@@ -354,37 +355,50 @@ func copyEntry(e deckEntry) tea.Cmd {
 	}
 }
 
-// copyEntryBoth takes a remote deck's main list and its Considering list as
-// two separate local decks — c makes one copy, C makes both. The Considering
-// list is where an author keeps the cards they're weighing, and it's often
-// the more interesting half to borrow.
+// copyEntryBoth is C on a Moxfield deck: the whole of it as a folder of
+// your own, the way you keep a deck — the main list, the considering list
+// and the sideboard as lists beside it, and the author's description as its
+// primer. Copying again brings each up to date (a commit each, so nothing
+// is lost).
 func copyEntryBoth(e deckEntry) tea.Cmd {
 	return func() tea.Msg {
 		if e.kind != entryRemote && e.kind != entryUserDeck {
-			return noticeMsg{text: "only a Moxfield deck has a considering list"}
+			return noticeMsg{text: "C copies a remote deck with its other lists"}
 		}
-
-		main, err := moxfield.Import(e.id)
+		proj, err := moxfield.ImportProject(e.id)
 		if err != nil {
 			return noticeMsg{err: err}
 		}
-		mainSlug := deck.Slugify(main.Name)
-		if _, _, err := deck.SaveVersioned(mainSlug, main); err != nil {
-			return noticeMsg{err: err}
+		folder := deck.Slugify(proj.Main.Name)
+		base := path.Base(folder)
+		var made []string
+		for _, l := range []struct {
+			file   *deck.File
+			suffix string
+		}{{proj.Main, ""}, {proj.Considering, "-considering"}, {proj.Sideboard, "-sideboard"}} {
+			if l.file == nil {
+				continue
+			}
+			if _, _, err := deck.SaveVersioned(folder+"/"+base+l.suffix, l.file); err != nil {
+				return noticeMsg{err: err}
+			}
+			made = append(made, strings.TrimPrefix(l.suffix, "-"))
 		}
-
-		cons, err := moxfield.ImportConsidering(e.id)
-		if err != nil {
-			return noticeMsg{err: err}
+		if proj.Primer != "" {
+			rel := folder + "/" + deck.FolderPrimer
+			if err := os.WriteFile(deck.PrimerPath(rel), []byte(proj.Primer+"\n"), 0644); err != nil {
+				return noticeMsg{err: err}
+			}
+			if err := deck.RecordPrimer(rel, "Primer for "+proj.Main.Name+", from Moxfield"); err != nil {
+				return noticeMsg{err: err}
+			}
+			made = append(made, "primer")
 		}
-		if cons == nil {
-			return noticeMsg{text: "copied to " + mainSlug + " · nothing being considered"}
+		what := "the main list"
+		if len(made) > 1 {
+			what += ", " + strings.Join(made[1:], ", ")
 		}
-		consSlug := deck.Slugify(cons.Name)
-		if _, _, err := deck.SaveVersioned(consSlug, cons); err != nil {
-			return noticeMsg{err: err}
-		}
-		return noticeMsg{text: "copied to " + mainSlug + " and " + consSlug}
+		return noticeMsg{text: "copied " + what + " to " + folder + "/"}
 	}
 }
 
@@ -479,9 +493,9 @@ func inFolder(dir, name string) string {
 // putDeck places a staged deck into a folder: a cut moves it, a yank copies it.
 // The moxfield folder is virtual, so nothing local can be put there.
 func (m *Model) putDeck(mv deckMove, dir string) tea.Cmd {
-	if dir == moxFolder {
+	if dir == remoteFolder {
 		return func() tea.Msg {
-			return noticeMsg{err: fmt.Errorf("the moxfield folder is for followed decks, not yours")}
+			return noticeMsg{err: fmt.Errorf("the remote folder is for followed decks, not yours")}
 		}
 	}
 	if dir == globalTagsFolder {
@@ -503,6 +517,9 @@ func (m *Model) putDeck(mv deckMove, dir string) tea.Cmd {
 				return noticeMsg{text: mv.name + " is already there"}
 			}
 			if err := deck.Move(mv.slug, dest); err != nil {
+				return noticeMsg{err: err}
+			}
+			if err := deck.RenamePublic(mv.slug, dest); err != nil {
 				return noticeMsg{err: err}
 			}
 			return noticeMsg{text: "moved " + mv.name + " to " + where, moved: [2]string{mv.slug, dest}}
@@ -558,6 +575,9 @@ func renameCmd(e deckEntry, name string) tea.Cmd {
 				}
 				if dest != e.slug {
 					if err := deck.Move(e.slug, dest); err != nil {
+						return noticeMsg{err: err}
+					}
+					if err := deck.RenamePublic(e.slug, dest); err != nil {
 						return noticeMsg{err: err}
 					}
 					moved = [2]string{e.slug, dest}
@@ -627,6 +647,9 @@ func renameFolderCmd(e deckEntry, name string) tea.Cmd {
 		if err := deck.MoveFolder(e.slug, newPath); err != nil {
 			return noticeMsg{err: err}
 		}
+		if err := deck.RenamePublic(e.slug, newPath); err != nil {
+			return noticeMsg{err: err}
+		}
 		return noticeMsg{text: "renamed folder to " + newPath, moved: [2]string{e.slug, newPath}}
 	}
 }
@@ -678,15 +701,47 @@ func follow(input string) tea.Cmd {
 // is only the recurring push-and-pull, so the whole of it is one background
 // call whose result becomes a notice. The reload that follows any notice picks
 // up whatever a pull brought in.
+//
+// The public decks go to their own repository in the same step, when one
+// is set.
 func syncDecks() tea.Msg {
-	if !deck.SyncConfigured() {
+	_, public := deck.PublicRemote()
+	if !deck.SyncConfigured() && !public {
 		return noticeMsg{err: fmt.Errorf("syncing isn't set up — run `ttr sync remote <url>` in your shell")}
 	}
-	res, err := deck.Sync()
-	if err != nil {
-		return noticeMsg{err: err}
+	var said []string
+	if deck.SyncConfigured() {
+		res, err := deck.Sync()
+		if err != nil {
+			return noticeMsg{err: err}
+		}
+		said = append(said, "sync: "+res.Summary())
 	}
-	return noticeMsg{text: "sync: " + res.Summary()}
+	if public {
+		res, err := deck.Publish()
+		if err != nil {
+			return noticeMsg{err: fmt.Errorf("%s · public decks: %w", strings.Join(said, " · "), err)}
+		}
+		said = append(said, res.Summary())
+	}
+	return noticeMsg{text: strings.Join(said, " · ")}
+}
+
+// togglePublic makes a folder or top-level list public, or private again.
+func togglePublic(unit string, public bool) tea.Cmd {
+	return func() tea.Msg {
+		if err := deck.SetPublic(unit, public); err != nil {
+			return noticeMsg{err: err}
+		}
+		if !public {
+			return noticeMsg{text: unit + " is private again; the next sync takes it out of the public repository"}
+		}
+		if _, ok := deck.PublicRemote(); !ok {
+			return noticeMsg{text: unit + " is public — set the public repository with `ttr sync public <url>`"}
+		}
+		return noticeMsg{text: unit + " is public — " + keymap.Hint(keymap.Global, keymap.GlobalLeader) + " " +
+			keymap.Hint(keymap.Leader, keymap.LeaderSync) + " publishes it"}
+	}
 }
 
 // reloadDecks tells every decks panel to read the directory again.

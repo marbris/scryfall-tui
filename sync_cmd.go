@@ -28,11 +28,18 @@ const syncUsage = `Usage:
   ttr sync remote <url>     Connect a git remote you own
   ttr sync status           Show what's connected, and what's ahead or behind
   ttr sync off              Disconnect
+  ttr sync public <url>     Connect a second, public remote for your public decks
+  ttr sync public off       Stop publishing
 
 Your decks directory is one git repository, so syncing is git pull + push of
 your whole collection to a remote you own. Make one empty, private repo on any
 host — GitHub, Codeberg, GitLab, self-hosted — then connect it. Inside the app,
-s in the decks panel syncs.`
+space s syncs.
+
+Public decks go to a repository of their own, which anyone can read and
+follow: P in the lists panel makes a folder (or a top-level list) public, and
+every sync then mirrors the public ones there. Make an empty public repo for
+them, and connect it with ttr sync public.`
 
 func runSync(args []string) {
 	if len(args) == 0 {
@@ -48,6 +55,8 @@ func runSync(args []string) {
 		syncStatus()
 	case "off", "disconnect", "remove":
 		syncOff()
+	case "public":
+		syncPublic(args[1:])
 	default:
 		fmt.Println(syncUsage)
 		os.Exit(1)
@@ -69,19 +78,62 @@ func setupGuide() {
 	fmt.Println(dim.Render("ttr pushes your whole collection; s in the decks panel syncs too."))
 }
 
-// doSync is the bare `ttr sync`: the same thing the s key does in the app.
+// doSync is the bare `ttr sync`: the same thing space s does in the app,
+// the public decks included.
 func doSync() {
-	if !deck.SyncConfigured() {
+	_, public := deck.PublicRemote()
+	if !deck.SyncConfigured() && !public {
 		setupGuide()
 		os.Exit(1)
 	}
-	fmt.Println("Syncing…")
-	res, err := deck.Sync()
-	if err != nil {
+	if deck.SyncConfigured() {
+		fmt.Println("Syncing…")
+		res, err := deck.Sync()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
+		fmt.Println(res.Summary())
+	}
+	if public {
+		fmt.Println("Publishing…")
+		res, err := deck.Publish()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
+		fmt.Println(res.Summary())
+	}
+}
+
+// syncPublic sets the public repository, or forgets it.
+func syncPublic(args []string) {
+	dim := lipgloss.NewStyle().Foreground(theme.TextMuted)
+	if len(args) == 0 {
+		if url, ok := deck.PublicRemote(); ok {
+			fmt.Println("Public decks go to", url)
+		} else {
+			fmt.Println("No public repository. Make an empty public one, then:")
+			fmt.Println()
+			fmt.Println("  ttr sync public <url>")
+		}
+		return
+	}
+	if args[0] == "off" {
+		if err := deck.ConnectPublic(""); err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
+		fmt.Println("Publishing is off. The public repository keeps what it has.")
+		return
+	}
+	url := strings.Join(args, " ")
+	if err := deck.ConnectPublic(url); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
-	fmt.Println(res.Summary())
+	fmt.Println("Public decks go to", url)
+	fmt.Println(dim.Render("P in the lists panel makes a deck public; `ttr sync` publishes."))
 }
 
 // syncConnect points ttr at a remote. With no URL it explains how to get one,
@@ -102,6 +154,12 @@ func syncConnect(args []string) {
 }
 
 func syncStatus() {
+	if url, ok := deck.PublicRemote(); ok {
+		defer func() {
+			head := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true)
+			fmt.Printf("%s %s (%d public)\n", head.Render("public"), url, len(deck.PublicDecks()))
+		}()
+	}
 	url, branch, ok := deck.SyncRemote()
 	if !ok {
 		fmt.Println("Not connected.")

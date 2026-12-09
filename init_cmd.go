@@ -75,9 +75,9 @@ func initTemplates() ([]template, error) {
 	cfg := config.Config{
 		OtagPrefix:  &otag,
 		SearchLimit: config.DefaultSearchLimit,
-		Theme:      theme.DefaultName,
-		Sync:       &config.Sync{Remote: "git@github.com:you/mtg-decks.git", Branch: "main"},
-		Sort:       &sortDefaults,
+		Theme:       theme.DefaultName,
+		Sync:        &config.Sync{Remote: "git@github.com:you/mtg-decks.git", Branch: "main"},
+		Sort:        &sortDefaults,
 	}
 	cfgBody, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {

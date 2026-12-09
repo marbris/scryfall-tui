@@ -48,6 +48,14 @@ const (
 	entryCtag
 )
 
+// letterOf is a row's kind letter: P for a list of yours that is public.
+func letterOf(e deckEntry) string {
+	if e.kind == entryLocal && e.public {
+		return "P"
+	}
+	return e.kind.letter()
+}
+
 func (k entryKind) letter() string {
 	switch k {
 	case entryRemote, entryUserDeck:
@@ -60,11 +68,11 @@ func (k entryKind) letter() string {
 	return "L"
 }
 
-// moxFolder is the virtual folder the followed remotes and people live under.
+// remoteFolder is the virtual folder the followed remotes and people live under.
 // It isn't a directory on disk — it's built from the bookmarks each refresh —
 // so the tree can show Moxfield as one branch beside your own folders. It
 // sorts first, and in its own colour, so it never passes for one of yours.
-const moxFolder = "moxfield"
+const remoteFolder = "remote"
 
 // globalTagsFolder is the virtual folder the lists pinned to the global tags show in, as
 // a second row each: the file stays in its own folder too. Its name has a
@@ -73,10 +81,10 @@ const globalTagsFolder = "global tags"
 
 // virtualFolder reports whether a folder is built by the panel rather than
 // found on disk.
-func virtualFolder(f string) bool { return f == moxFolder || f == globalTagsFolder }
+func virtualFolder(f string) bool { return f == remoteFolder || f == globalTagsFolder }
 
 // userFolder is where a followed person's decks sit in the tree.
-func userFolder(user string) string { return moxFolder + "/" + strings.ToLower(user) }
+func userFolder(user string) string { return remoteFolder + "/" + strings.ToLower(user) }
 
 // deckEntry is one row.
 type deckEntry struct {
@@ -109,8 +117,11 @@ type deckEntry struct {
 	// loading is a person whose decks are being fetched.
 	loading bool
 
-	// tagRef is the second row a pinned list gets, under the global tags folder.
+	// tagRef is the second row a pinned list gets, under the global tags.
 	tagRef bool
+
+	// public is a folder or list of yours that is public: in it, or it.
+	public bool
 
 	// folder is a local deck's location — the folder part of its slug, empty at
 	// the top level. The grouped tree shows it as the branch a deck sits under;
@@ -180,6 +191,10 @@ type deckList struct {
 
 	// primer is the highlighted row's primer as last drawn.
 	primer *primerCache
+
+	// public is the folders and top-level lists made public (P), as last
+	// read.
+	public map[string]bool
 }
 
 // deckMove is a deck picked up for a move (cut) or a copy (yank).
@@ -252,6 +267,10 @@ func (l *deckList) reload() {
 	var all []deckEntry
 
 	l.folders, _ = deck.Folders()
+	l.public = map[string]bool{}
+	for _, p := range deck.PublicDecks() {
+		l.public[p] = true
+	}
 
 	summaries, _ := deck.Summaries()
 	for _, s := range summaries {
@@ -259,7 +278,7 @@ func (l *deckList) reload() {
 			kind: entryLocal, name: s.Name, slug: s.Slug, format: s.Format,
 			count: s.Total, modified: s.Modified, broken: s.Broken,
 			legal: l.legality[s.Slug], colours: l.colours[s.Slug],
-			folder: folderOf(s.Slug),
+			folder: folderOf(s.Slug), public: l.isPublic(s.Slug),
 		})
 	}
 
@@ -293,6 +312,17 @@ func (l *deckList) reload() {
 
 	l.all = all
 	l.refresh()
+}
+
+// isPublic reports whether a deck or folder of yours is public: it, or a
+// folder it's in.
+func (l *deckList) isPublic(slug string) bool {
+	for p := slug; p != ""; p = folderOf(p) {
+		if l.public[p] {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *deckList) refresh() {
@@ -343,7 +373,7 @@ func (l *deckList) buildTree() []deckEntry {
 			}
 		case entryRemote:
 			hasMox = true
-			leaves = append(leaves, leaf{e, moxFolder})
+			leaves = append(leaves, leaf{e, remoteFolder})
 		case entryUser:
 			hasMox = true
 			people[e.slug] = e
@@ -390,7 +420,7 @@ func (l *deckList) buildTree() []deckEntry {
 		addFolder(f)
 	}
 	if hasMox {
-		addFolder(moxFolder)
+		addFolder(remoteFolder)
 	}
 	if hasTags {
 		addFolder(globalTagsFolder)
@@ -406,7 +436,7 @@ func (l *deckList) buildTree() []deckEntry {
 		// The virtual folders come first: moxfield, then the global tags.
 		rank := func(f string) int {
 			switch f {
-			case moxFolder:
+			case remoteFolder:
 				return 0
 			case globalTagsFolder:
 				return 1
@@ -424,6 +454,7 @@ func (l *deckList) buildTree() []deckEntry {
 			row := deckEntry{
 				kind: entryFolder, name: pathBase(f), slug: f,
 				depth: depth, count: count[f], open: open,
+				public: !virtualFolder(f) && l.isPublic(f),
 			}
 			if person, ok := people[f]; ok {
 				row = person
@@ -469,7 +500,7 @@ func folderOf(slug string) string {
 func pathBase(p string) string { return path.Base(p) }
 
 func matchesEntry(e deckEntry, terms []string) bool {
-	hay := strings.ToLower(e.name + " " + e.slug + " " + e.format + " " + e.user + " " + e.kind.letter())
+	hay := strings.ToLower(e.name + " " + e.slug + " " + e.format + " " + e.user + " " + letterOf(e))
 	for _, t := range terms {
 		if !strings.Contains(hay, t) {
 			return false
@@ -677,7 +708,7 @@ func renderEntryCols(e deckEntry, cols deckCols, width int, under bool) string {
 
 	// The kind letter and its legality mark travel together: two characters
 	// saying what this is and whether it's playable.
-	slots := []string{dim.Render(e.kind.letter()) + legalMark(e, e.legal.Flag())}
+	slots := []string{dim.Render(letterOf(e)) + legalMark(e, e.legal.Flag())}
 	if cols.pips > 0 {
 		slots = append(slots, paintMana(padLeft(manaPips(e.colours), cols.pips)))
 	}
@@ -750,6 +781,9 @@ func renderFolderRow(e deckEntry, indent string, width int, under bool) string {
 	if e.loading {
 		tail = "…"
 	}
+	if e.public {
+		tail = "public " + tail
+	}
 	count := dim.Render(tail)
 	tailWidth := textWidth(tail)
 
@@ -757,7 +791,7 @@ func renderFolderRow(e deckEntry, indent string, width int, under bool) string {
 	switch {
 	case e.kind == entryUser:
 		colour = theme.Info
-	case e.slug == moxFolder:
+	case e.slug == remoteFolder:
 		colour = theme.Special
 	case e.slug == globalTagsFolder && e.kind == entryFolder, e.tagRef:
 		colour = theme.Highlight
@@ -893,6 +927,11 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 			l.moving = &deckMove{slug: e.slug, name: e.name, cut: true}
 		}
 
+	case keymap.DecksPublic:
+		if unit, ok := l.publicUnit(); ok {
+			return true, togglePublic(unit, !l.public[unit])
+		}
+
 	case keymap.DecksPrimer:
 		if rel, name, ok := l.primerTarget(); ok {
 			return true, editPrimer(rel, name)
@@ -964,7 +1003,7 @@ func (l *deckList) currentFolder() string {
 	case entryLocal:
 		return folderOf(e.slug)
 	case entryRemote, entryUser, entryUserDeck:
-		return moxFolder
+		return remoteFolder
 	case entryCtag:
 		return globalTagsFolder
 	}
@@ -1003,10 +1042,14 @@ func (l *deckList) info(width int) []string {
 		switch {
 		case e.slug == globalTagsFolder:
 			facts("the lists pinned to the global tags, and the computed tags")
-		case e.slug == moxFolder:
+		case e.slug == remoteFolder:
 			facts("followed decks and people")
 		default:
-			facts("folder", plural(itoa(e.count)+" deck", e.count))
+			public := ""
+			if e.public {
+				public = "public"
+			}
+			facts("folder", plural(itoa(e.count)+" deck", e.count), public)
 			primer = deck.FolderPrimerOf(e.slug)
 		}
 	case entryLocal:
@@ -1018,7 +1061,11 @@ func (l *deckList) info(width int) []string {
 		if a := shortAge(e.modified); a != "" {
 			age = a + " ago"
 		}
-		facts("local", plural(itoa(e.count)+" card", e.count), age, where)
+		kind := "local"
+		if e.public {
+			kind = "public"
+		}
+		facts(kind, plural(itoa(e.count)+" card", e.count), age, where)
 		if globalTags.active(e.slug) {
 			out = append(out, wrapStyled("pinned to the global tags", width, lipgloss.NewStyle().Foreground(theme.Highlight))...)
 		}
@@ -1072,6 +1119,20 @@ func (l *deckList) primerLines(rel string, width int) []string {
 	lines := renderMarkdown(text, width)
 	l.primer = &primerCache{rel: rel, mod: info.ModTime(), width: width, lines: lines}
 	return lines
+}
+
+// publicUnit is what P makes public from the highlighted row: a folder of
+// yours, or the folder a list of yours is in, or a list at the top level.
+func (l *deckList) publicUnit() (string, bool) {
+	e, ok := l.current()
+	switch {
+	case !ok:
+	case e.kind == entryLocal && !e.tagRef:
+		return deck.PublicUnit(e.slug), true
+	case e.kind == entryFolder && !virtualFolder(e.slug):
+		return e.slug, true
+	}
+	return "", false
 }
 
 // primerTarget is the primer m writes for the highlighted row, and what to
@@ -1149,8 +1210,13 @@ func (l *deckList) keys() []hintGroup {
 	decks = append(decks,
 		hint("new", keymap.Decks, keymap.DecksNew),
 		hint("rename", keymap.Decks, keymap.DecksRename),
-		hint("copy deck/&considering", keymap.Decks, keymap.DecksCopy, keymap.DecksCopyBoth),
 	)
+	switch e.kind {
+	case entryLocal:
+		decks = append(decks, hint("copy", keymap.Decks, keymap.DecksCopy))
+	case entryRemote, entryUserDeck:
+		decks = append(decks, hint("copy the list/the whole deck as a folder", keymap.Decks, keymap.DecksCopy, keymap.DecksCopyBoth))
+	}
 	switch {
 	case e.kind == entryUser || e.kind == entryRemote:
 		decks = append(decks, hint("unfollow", keymap.Decks, keymap.DecksDelete))
@@ -1166,6 +1232,13 @@ func (l *deckList) keys() []hintGroup {
 			pin = "unpin from global tags"
 		}
 		decks = append(decks, hint(pin, keymap.Decks, keymap.DecksGlobalTags))
+	}
+	if unit, ok := l.publicUnit(); ok {
+		what := "make " + unit + " public"
+		if l.public[unit] {
+			what = "make " + unit + " private"
+		}
+		decks = append(decks, hint(what, keymap.Decks, keymap.DecksPublic))
 	}
 	if _, _, ok := l.primerTarget(); ok {
 		what := "write a primer"

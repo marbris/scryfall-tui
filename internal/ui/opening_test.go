@@ -284,7 +284,7 @@ func TestAPersonIsAFolderOfTheirDecks(t *testing.T) {
 		deck.UserDeck{Name: "Elf Ball", ID: "def", Cards: 100},
 	)
 	l := newDeckList()
-	l.expanded[moxFolder] = true
+	l.expanded[remoteFolder] = true
 	l.refresh()
 
 	var person *deckEntry
@@ -389,7 +389,7 @@ func TestTheMoxfieldFolderComesFirst(t *testing.T) {
 	followed(t, "MarBri")
 
 	l := newDeckList()
-	if len(l.rows) == 0 || l.rows[0].slug != moxFolder {
+	if len(l.rows) == 0 || l.rows[0].slug != remoteFolder {
 		t.Errorf("rows start %v", rowNames(l))
 	}
 }

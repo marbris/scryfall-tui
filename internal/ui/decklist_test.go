@@ -197,7 +197,7 @@ func TestThingsWithNoDateSortLastNotFirst(t *testing.T) {
 }
 
 func TestFollowedThingsLiveUnderTheMoxfieldFolder(t *testing.T) {
-	l := &deckList{expanded: map[string]bool{moxFolder: true, userFolder("alice"): true}, all: []deckEntry{
+	l := &deckList{expanded: map[string]bool{remoteFolder: true, userFolder("alice"): true}, all: []deckEntry{
 		{kind: entryLocal, name: "Ghen", slug: "ghen"},
 		{kind: entryUser, name: "alice", user: "alice", slug: userFolder("alice")},
 		{kind: entryUserDeck, name: "alices deck", id: "def", user: "alice"},
@@ -210,7 +210,7 @@ func TestFollowedThingsLiveUnderTheMoxfieldFolder(t *testing.T) {
 	// deck at the root.
 	var folder *deckEntry
 	for i := range l.rows {
-		if l.rows[i].kind == entryFolder && l.rows[i].slug == moxFolder {
+		if l.rows[i].kind == entryFolder && l.rows[i].slug == remoteFolder {
 			folder = &l.rows[i]
 		}
 	}
@@ -442,7 +442,7 @@ func TestRenamingAFolderMovesItsDecks(t *testing.T) {
 }
 
 func TestTheMoxfieldFolderCantBeRenamed(t *testing.T) {
-	e := deckEntry{kind: entryFolder, slug: moxFolder, name: moxFolder}
+	e := deckEntry{kind: entryFolder, slug: remoteFolder, name: remoteFolder}
 	if msg := renameFolderCmd(e, "mine")().(noticeMsg); msg.err == nil {
 		t.Error("renaming the moxfield folder should be refused")
 	}

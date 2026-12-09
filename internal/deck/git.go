@@ -40,7 +40,10 @@ func GitAvailable() bool {
 }
 
 // git runs a git command in the decks directory.
-func git(args ...string) (string, error) {
+func git(args ...string) (string, error) { return gitAt(Dir(), args...) }
+
+// gitAt runs a git command in dir.
+func gitAt(dir string, args ...string) (string, error) {
 	if !GitAvailable() {
 		return "", fmt.Errorf("git not found")
 	}
@@ -50,7 +53,7 @@ func git(args ...string) (string, error) {
 	// milliseconds: wait for it rather than fail.
 	for try := 0; ; try++ {
 		cmd := exec.Command(gitPath, args...)
-		cmd.Dir = Dir()
+		cmd.Dir = dir
 		out, err = cmd.CombinedOutput()
 		if err == nil || try == 4 || !strings.Contains(string(out), "index.lock") {
 			break

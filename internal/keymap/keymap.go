@@ -116,6 +116,7 @@ const (
 	DecksDelete     Action = "delete"
 	DecksGlobalTags Action = "global-tags"
 	DecksPrimer     Action = "primer"
+	DecksPublic     Action = "public"
 
 	RulesOrderNext Action = "order.next"
 	RulesOrderPrev Action = "order.prev"
@@ -299,6 +300,9 @@ var defaults = []binding{
 	{Decks, DecksGlobalTags, k("t")},
 	// m: the primer, the Markdown on how to play the deck, in $EDITOR.
 	{Decks, DecksPrimer, k("m")},
+	// P: the deck's folder (or a top-level list) public, pushed by space s to
+	// the public repository; again: private.
+	{Decks, DecksPublic, k("P")},
 
 	{Rules, RulesOrderNext, k(".")},
 	{Rules, RulesOrderPrev, k(">")},

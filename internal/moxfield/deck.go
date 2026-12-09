@@ -23,15 +23,26 @@ import (
 // A var so a test can point it elsewhere.
 var deckURL = "https://api2.moxfield.com/v3/decks/all/%s"
 
+// ServeDecksFrom points deck fetches at another server, for a test in
+// another package; the func it returns points them back.
+func ServeDecksFrom(base string) func() {
+	old := deckURL
+	deckURL = base + "/decks/%s"
+	return func() { deckURL = old }
+}
+
 // ── Moxfield types ──────────────────────────────────────────────
 
 // Only the fields we use — the response also carries prices, comments and
 // per-vendor purchase URLs for every card.
 type Deck struct {
-	Name      string           `json:"name"`
-	Format    string           `json:"format"`
-	PublicURL string           `json:"publicUrl"`
-	Boards    map[string]Board `json:"boards"`
+	Name   string `json:"name"`
+	Format string `json:"format"`
+	// Description is what the author wrote about the deck, in Markdown:
+	// Tutor takes it for the deck's primer.
+	Description string           `json:"description"`
+	PublicURL   string           `json:"publicUrl"`
+	Boards      map[string]Board `json:"boards"`
 	// The author's own tags for their cards ("Ramp", "Removal"), keyed by
 	// card name and held once for the whole deck rather than per entry. It
 	// keeps tags for cards that have since left the deck, so names that
@@ -242,6 +253,9 @@ func ToFile(d Deck, id string) (*deck.File, error) {
 // older name.
 const consideringBoard = "maybeboard"
 
+// sideboardBoard is Moxfield's sideboard: cards beside the deck, not in it.
+const sideboardBoard = "sideboard"
+
 // ImportConsidering builds a deck file from a Moxfield deck's Considering list
 // alone, so it can be taken as a local deck of its own beside the main copy.
 // Nil, with no error, when the author is considering nothing — an empty list is
@@ -251,14 +265,45 @@ func ImportConsidering(id string) (*deck.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	return BoardFile(d, id, consideringBoard, "considering"), nil
+}
 
-	out := &deck.File{Name: deck.ImportName(d.Name) + " (considering)", Format: d.Format, Source: d.PublicURL}
+// Project is everything C copies from a Moxfield deck, from one fetch: the
+// main list, the considering list and the sideboard as lists of their own
+// (nil when empty), and the description, which is the deck's primer.
+type Project struct {
+	Main, Considering, Sideboard *deck.File
+	Primer                       string
+}
+
+// ImportProject fetches a deck once and builds its Project.
+func ImportProject(id string) (Project, error) {
+	d, err := Fetch(id)
+	if err != nil {
+		return Project{}, err
+	}
+	main, err := ToFile(d, id)
+	if err != nil {
+		return Project{}, err
+	}
+	return Project{
+		Main:        main,
+		Considering: BoardFile(d, id, consideringBoard, "considering"),
+		Sideboard:   BoardFile(d, id, sideboardBoard, "sideboard"),
+		Primer:      strings.TrimSpace(d.Description),
+	}, nil
+}
+
+// BoardFile is one of a deck's boards as a list of its own, called after
+// the deck with the label in brackets. Nil when the board is empty.
+func BoardFile(d Deck, id, board, label string) *deck.File {
+	out := &deck.File{Name: deck.ImportName(d.Name) + " (" + label + ")", Format: d.Format, Source: d.PublicURL}
 	if out.Source == "" {
 		out.Source = "https://moxfield.com/decks/" + id
 	}
 
 	seen := map[string]bool{}
-	for _, e := range d.Boards[consideringBoard].Cards {
+	for _, e := range d.Boards[board].Cards {
 		name := strings.TrimSpace(e.Card.Name)
 		if name == "" || seen[strings.ToLower(name)] {
 			continue
@@ -273,9 +318,9 @@ func ImportConsidering(id string) (*deck.File, error) {
 	}
 
 	if len(out.Entries) == 0 {
-		return nil, nil
+		return nil
 	}
-	return out, nil
+	return out
 }
 
 // Load fetches a deck and swaps Moxfield's card stubs for full Scryfall

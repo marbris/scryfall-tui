@@ -280,7 +280,7 @@ move a panel along the row.
 
 | Keys | Opens |
 | --- | --- |
-| `space d` | your lists: local decks, the Moxfield users you follow, the global tags |
+| `space d` | your lists: local decks, what you follow (under `remote`), the global tags |
 | `space f` | a search. `tab` in its bar turns it into a lists or rules panel |
 | `space r` | the comprehensive rules |
 | `space g` | a goldfish game of the list |
@@ -523,6 +523,19 @@ After that, `space s` (or `ttr sync`) pushes your library and pulls in what you 
 machine. If the same list was changed in two places, git reports a conflict for you to resolve. It
 never overwrites one side silently.
 
+**Public decks** go to a second repository, a **public** one, which anyone can read on the web:
+
+```bash
+ttr sync public git@github.com:you/mtg-decks-public.git
+```
+
+`P` in the lists panel makes a deck public: a folder with everything in it (its lists and its
+primer), or a list at the top level on its own. `P` on a list in a folder makes its folder public.
+Public folders say so in the lists panel, and a public top-level list has a `P` where a local one has
+an `L`. Each `space s` then copies the public decks into the public repository, a folder each with a
+README listing them, and pushes it. `P` again makes one private, and the next sync takes it out.
+Which decks are public is kept with your lists, so it follows them to another machine.
+
 You can have Tutor open in several terminals at once. An edit to a list in one shows in the others
 within a second, and edits to the same list from two of them are merged card by card; if both
 changed the same card, the later edit wins. The same goes for a list edited in a text editor while
@@ -540,9 +553,10 @@ without either), making it if there isn't one, and commits it when you close the
 ### Moxfield
 
 `i` in the lists panel follows a Moxfield user (or opens a deck URL). Their public decks stay under
-the `moxfield` folder, and `/` finds one among them. `enter` opens a deck in a panel to the left,
-`c` makes a local copy of the main deck, and `C` copies the main deck and its considering list. `gx`
-opens it on moxfield.com. Opening a user's folder asks Moxfield for their decks again, so a deck they
+the `remote` folder, and `/` finds one among them. `enter` opens a deck in a panel to the left,
+`c` makes a local copy of the main deck, and `C` copies the whole deck as a folder of yours: the
+main list, the considering list and the sideboard as lists of their own, and the deck's description
+as its primer. `gx` opens it on moxfield.com. Opening a user's folder asks Moxfield for their decks again, so a deck they
 made since shows up. A user with thousands of decks takes a minute or so, because Moxfield asks
 apps to slow down; Tutor says so while it waits.
 
@@ -572,6 +586,7 @@ ttr sync                        # push and pull your lists
 ttr sync remote <url>           # connect a git remote
 ttr sync status                 # what's ahead or behind
 ttr sync off                    # disconnect (your lists are untouched)
+ttr sync public <url>           # where public decks go (P in the lists panel)
 
 ttr rules <query>               # search the comprehensive rules
 ttr theme [name]                # list themes, or switch
@@ -652,7 +667,8 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 | `i` | follow a Moxfield user or deck |
 | `/` `.` | filter / sort the lists |
 | `n` `r` | new list / rename (renaming to `aggro/mono-red` moves it into the folder `aggro`) |
-| `c` `C` | copy / copy with its considering list |
+| `c` `C` | copy / on a Moxfield deck: copy the whole deck (lists and primer) as a folder |
+| `P` | make the folder (or a top-level list) public, or private again |
 | `y` `x` `p` | yank / cut / put into this folder |
 | `d` | delete; under `global tags`: unpin a list, or take out a filter kept as a tag |
 | `t` | pin to the global tags, or unpin |

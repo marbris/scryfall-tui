@@ -31,6 +31,10 @@ type Config struct {
 	// SearchLimit is how many cards a search over the cards on disk keeps,
 	// in its order. 0 (unset) is DefaultSearchLimit.
 	SearchLimit int `json:"search_limit,omitempty"`
+	// Public is the git remote the public decks are pushed to: a second
+	// repository beside Sync's, which stays private. Set with ttr sync
+	// public.
+	Public string `json:"public,omitempty"`
 }
 
 // DefaultSearchLimit is how many cards a local search keeps when config.json
