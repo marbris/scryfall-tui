@@ -41,6 +41,7 @@ const (
 	srowTheme
 	srowThemeChoice
 	srowRemote
+	srowPublic
 	srowShare
 	srowDownload
 	srowCacheKind
@@ -98,6 +99,11 @@ func (v *settingsView) refresh() {
 		remote = url + " (" + branch + ")"
 	}
 	add(settingsRow{kind: srowRemote, label: "git remote", value: remote})
+	public := "not connected"
+	if url, ok := deck.PublicRemote(); ok {
+		public = url + " (" + itoa(len(deck.PublicDecks())) + " public)"
+	}
+	add(settingsRow{kind: srowPublic, label: "public remote", value: public})
 	share := "off"
 	if sharingEditing() {
 		share = "on"
@@ -219,6 +225,11 @@ func (v *settingsView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 			p.ask(askRemote, "git remote", url)
 			p.askInput.Placeholder = "git@github.com:you/mtg-decks.git — a private repository you own"
 			return true, nil
+		case srowPublic:
+			url, _ := deck.PublicRemote()
+			p.ask(askPublic, "public remote", url)
+			p.askInput.Placeholder = "git@github.com:you/mtg-decks-public.git — an empty public repository"
+			return true, nil
 		case srowDownload:
 			cmd := m.toggleDownload(r.name)
 			v.refresh()
@@ -247,6 +258,12 @@ func (v *settingsView) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 				return true, nil
 			}
 			return true, disconnectRemote(p.id)
+		case srowPublic:
+			if _, ok := deck.PublicRemote(); !ok {
+				m.notice = "no public remote to disconnect"
+				return true, nil
+			}
+			return true, connectPublic(p.id, "")
 		case srowCacheKind:
 			return true, clearCacheKind(p.id, r.name)
 		}
@@ -308,6 +325,12 @@ func (v *settingsView) info(width int) []string {
 			"Your decks are a git repository. Connect a private repository you own, on any git host, " +
 				"and space s pushes your decks to it and pulls in what you changed elsewhere.",
 			"enter sets the remote · d disconnects (your decks stay as they are)",
+		}
+	case srowPublic:
+		body = []string{
+			"Public decks go to a second repository, a public one anyone can read and follow. " +
+				"P in the lists panel makes a folder (or a top-level list) public, and space s copies the public ones there and pushes them.",
+			"enter sets the remote · d disconnects (the public repository keeps what it has)",
 		}
 	case srowShare:
 		body = []string{
@@ -376,6 +399,11 @@ func (v *settingsView) keys() []hintGroup {
 		case srowRemote:
 			acts = append(acts, hint("set the remote", keymap.Settings, keymap.SettingsChange))
 			if deck.SyncConfigured() {
+				acts = append(acts, hint("disconnect", keymap.Settings, keymap.SettingsClear))
+			}
+		case srowPublic:
+			acts = append(acts, hint("set the public remote", keymap.Settings, keymap.SettingsChange))
+			if _, ok := deck.PublicRemote(); ok {
 				acts = append(acts, hint("disconnect", keymap.Settings, keymap.SettingsClear))
 			}
 		case srowShare:
@@ -500,6 +528,20 @@ func connectRemote(panelID int, url string) tea.Cmd {
 			return settingsDoneMsg{panel: panelID, notice: "couldn't connect: " + err.Error()}
 		}
 		return settingsDoneMsg{panel: panelID, notice: "connected — space s pushes your decks"}
+	}
+}
+
+// connectPublic sets the public remote, or with "" forgets it.
+func connectPublic(panelID int, url string) tea.Cmd {
+	return func() tea.Msg {
+		url = strings.TrimSpace(url)
+		if err := deck.ConnectPublic(url); err != nil {
+			return settingsDoneMsg{panel: panelID, notice: "couldn't set it: " + err.Error()}
+		}
+		if url == "" {
+			return settingsDoneMsg{panel: panelID, notice: "publishing is off; the public repository keeps what it has"}
+		}
+		return settingsDoneMsg{panel: panelID, notice: "public decks go there — P makes one public, space s pushes"}
 	}
 }
 

@@ -36,6 +36,8 @@ const (
 	askOtag
 	// askRemote is enter on the git remote in the settings panel.
 	askRemote
+	// askPublic is enter on the public remote in the settings panel.
+	askPublic
 	// askTagMove is T t and T a: which of this list's tags to bring into
 	// the editing deck, every one when left empty.
 	askTagMove
@@ -172,6 +174,11 @@ func (m Model) handleAskKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 		case askRemote:
 			return m, connectRemote(p.id, answer)
+		case askPublic:
+			if strings.TrimSpace(answer) == "" {
+				return m, nil
+			}
+			return m, connectPublic(p.id, answer)
 
 		case askTagMove:
 			if l := p.cardsView(); l != nil {

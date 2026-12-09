@@ -597,7 +597,7 @@ func TestCtrlJAndKWalkTheStatisticsAndJKScrollTheCard(t *testing.T) {
 	}
 }
 
-func TestTabOnATagSortsTheTagsByName(t *testing.T) {
+func TestCtrlSSortsTheTagsBySizeAndBack(t *testing.T) {
 	cards := deckSample()
 	cards[3].Tags = []string{"anthem"} // Beast Within: alone, but first by name
 	m := withCards(sized(120, 30), "d", cards, sortArrival)
@@ -624,31 +624,24 @@ func TestTabOnATagSortsTheTagsByName(t *testing.T) {
 		}
 		return false
 	}
-	if got := tags(); got != "ramp anthem wincon untagged" {
-		t.Fatalf("tags start as %q, want commonest first", got)
-	}
-	if !offers("tags by name") {
-		t.Error("no hint for tab on a tag")
-	}
-	m = drive(m, "tab")
 	if got := tags(); got != "anthem ramp wincon untagged" {
-		t.Errorf("tags by name = %q", got)
+		t.Fatalf("tags start as %q, want by name", got)
 	}
-	if !offers("tags by count") {
+	if !offers("by size, no empty rows") {
+		t.Error("no hint for ctrl+s")
+	}
+	m = pointStat(t, m, "Tags", "ramp")
+	m = drive(m, "ctrl+s")
+	if got := tags(); got != "ramp anthem wincon untagged" {
+		t.Errorf("tags by size = %q", got)
+	}
+	if !offers("by name, empty rows too") {
 		t.Error("the hint didn't follow the order")
 	}
 	if r, _ := m.statUnder(); r.Label != "ramp" {
 		t.Errorf("the highlight moved to %q", r.Label)
 	}
 
-	// Off the tags, tab is not the statistics' to take.
-	m = pointStat(t, m, "Type", "Creature")
-	if m.onTags() {
-		t.Fatal("still on the tags")
-	}
-	if offers("tags by count") {
-		t.Error("the tab hint shows off the tags")
-	}
 }
 
 func TestWalkingBackUpHoldsTheViewUntilTheTopEdge(t *testing.T) {
@@ -855,7 +848,7 @@ func TestTheGroupsOpenFromTheirHeadings(t *testing.T) {
 	}
 	m = drive(m, "ctrl+a", "ctrl+k", "enter")
 	body = stripANSI(strings.Join(m.renderStats(60), "\n"))
-	if strings.Contains(body, "█") || !strings.Contains(body, "▸ Tags · by count · 1 in filter") {
+	if strings.Contains(body, "█") || !strings.Contains(body, "▸ Tags · 1 in filter") {
 		t.Errorf("Tags didn't fold, or doesn't say what's in the filter:\n%s", body)
 	}
 

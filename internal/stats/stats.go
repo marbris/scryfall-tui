@@ -656,6 +656,13 @@ type Options struct {
 	// TaggerFlat is tab on a Scryfall Tagger row: the tags the cards were
 	// given themselves, flat, rather than the tree from the top.
 	TaggerFlat bool
+	// ByName puts every group without an order of its own (the tags, the
+	// colors) in alphabetical order; TagsByName does it for the tags alone.
+	ByName bool
+	// HideEmpty leaves out the rows the narrowing has emptied, except the
+	// ones Shown keeps (a row in the filter, so it can be taken off).
+	HideEmpty bool
+	Shown     func(Row) bool
 	// TagFilter narrows the Tags and Scryfall Tagger groups to the rows
 	// whose name has it in (ctrl+/). Tagger's then lists every tag at any
 	// depth that matches, flat, since a match deep in the tree would hide
@@ -721,6 +728,9 @@ func GroupsBy(rowSource, counted []deck.Card, o Options) []Group {
 					r.Count += copies(e)
 				}
 			}
+			if o.HideEmpty && r.Count == 0 && (o.Shown == nil || !o.Shown(r)) {
+				continue
+			}
 			kept = append(kept, r)
 		}
 		if len(kept) == 0 {
@@ -729,7 +739,7 @@ func GroupsBy(rowSource, counted []deck.Card, o Options) []Group {
 		// A group without an order of its own puts its commonest first — by
 		// standing in the whole set, so walking the list can't reorder it.
 		if !ordered[g.Title] {
-			byName := tagsByName && g.Title == "Tags"
+			byName := o.ByName || tagsByName && g.Title == "Tags"
 			sort.SliceStable(kept, func(i, j int) bool {
 				// Untagged is the leftover, not a tag, so it sinks below every
 				// real tag however many cards it holds.

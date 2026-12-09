@@ -148,7 +148,7 @@ const (
 	PickNot  Action = "not"
 	PickDone Action = "done"
 
-	StatsTagOrder Action = "tag.order"
+	StatsOrder Action = "order"
 	// StatsTagFilter is ctrl+/: the tag rows (yours, the computed ones, the
 	// otags and Scryfall Tagger's) narrowed to the names typed.
 	StatsTagFilter Action = "tag.filter"
@@ -336,7 +336,9 @@ var defaults = []binding{
 	{Stats, StatsClear, k("ctrl+b")},
 	{Stats, StatsOddsNext, k("ctrl+p")},
 	{Stats, StatsClose, k("s")},
-	{Stats, StatsTagOrder, k("tab")},
+	// ctrl+s: every group by size (empty rows hidden), or by name (empty
+	// rows shown). tab did the tags' and Tagger's alone until 12.0.0.
+	{Stats, StatsOrder, k("ctrl+s")},
 	// ctrl+/: a terminal sends it as the same byte as ctrl+_, and that is
 	// the name it arrives under. / is the list's; with ctrl, the statistics'.
 	{Stats, StatsTagFilter, k("ctrl+_")},
@@ -451,7 +453,8 @@ var retired = map[Scope]map[string]bool{
 	// esc is the list's since 9.0.0; s closes. The groups stopped turning
 	// in 11.0.0: they fold instead.
 	// odds.prev went with ctrl+p: ctrl+p steps on round to the counts.
-	Stats: {"back": true, "group.next": true, "group.prev": true, "odds.prev": true},
+	// tag.order (tab) became order (ctrl+s) in 12.0.0, for every group.
+	Stats: {"back": true, "group.next": true, "group.prev": true, "odds.prev": true, "tag.order": true},
 	// ctrl+t on a list kept its filter as a tag in 11.2.0 only; T f does.
 	// ctrl+/ filtered every list until 11.6.0; space / does.
 	Cards: {"keep-filter": true, "filter-all": true},

@@ -55,19 +55,13 @@ type statsState struct {
 	// odds is 0 for counts, or n for the chance of at least n in the
 	// opening hand. p and P step it.
 	odds int
-	// tagsByName is tab on a tag: the tags alphabetical rather than
-	// commonest first.
-	tagsByName bool
-	// taggerFlat is tab on a Scryfall Tagger row: the smallest tags, flat,
-	// rather than the tree.
-	taggerFlat bool
+	// bySize is ctrl+s: every group biggest first (Scryfall Tagger's
+	// smallest tags) with the rows the narrowing emptied hidden, rather
+	// than in alphabetical order (Tagger as its tree) with them at zero.
+	bySize bool
 	// tagFilter is ctrl+/: the Tags and Scryfall Tagger rows narrowed to
 	// the names that have it in.
 	tagFilter string
-	// groupScale is tab off the tags: each group's bars scaled to its own
-	// longest, as filtered, rather than every group to the longest in the
-	// whole list.
-	groupScale bool
 	// openTags is the Scryfall Tagger rows opened with enter, by path.
 	openTags map[string]bool
 	// openGen counts enter on a Tagger row, which changes the rows in place.
@@ -84,16 +78,16 @@ type statsState struct {
 
 // statsKey is everything the bars are counted from.
 type statsKey struct {
-	list       *cardList
-	gen        int // the list's refreshes: its cards and filters
-	tagGen     int // the global tags' rebuilds
-	tagger     *tagger.Data
-	catalog    *catalog.Data // where each subtype counts
-	tagsByName bool
-	taggerFlat bool
-	tagFilter  string
-	open       int // openGen
-	openLen    int
+	list      *cardList
+	gen       int // the list's refreshes: its cards and filters
+	tagGen    int // the global tags' rebuilds
+	tagger    *tagger.Data
+	catalog   *catalog.Data // where each subtype counts
+	bySize    bool
+	expr      string // the rows in the filter stay when empty ones go
+	tagFilter string
+	open      int // openGen
+	openLen   int
 }
 
 type statsMemo struct {
@@ -118,7 +112,7 @@ type drawKey struct {
 	expr    string
 	hints   bool
 	folds   int
-	scale   bool
+	bySize  bool
 }
 
 const maxOdds = 4
@@ -141,11 +135,14 @@ func (m Model) statGroups() []stats.Group {
 	l := m.statList()
 	key := statsKey{
 		list: l, tagGen: globalTags.gen, tagger: tagger.Current(), catalog: catalog.Current(),
-		tagsByName: m.stats.tagsByName, taggerFlat: m.stats.taggerFlat, tagFilter: m.stats.tagFilter,
+		bySize: m.stats.bySize, tagFilter: m.stats.tagFilter,
 		open: m.stats.openGen, openLen: len(m.stats.openTags),
 	}
+	var expr stats.Expr
 	if l != nil {
 		key.gen = l.gen
+		expr = l.statFilter
+		key.expr = expr.String()
 	}
 	memo := m.stats.memo
 	if memo != nil && memo.ok && memo.key == key {
@@ -153,9 +150,10 @@ func (m Model) statGroups() []stats.Group {
 	}
 	counted, source := m.statCards()
 	otags, computed := shownCtags()
-	groups := stats.GroupsBy(source, counted, stats.Options{TagsByName: m.stats.tagsByName,
+	by := !m.stats.bySize
+	groups := stats.GroupsBy(source, counted, stats.Options{TagsByName: by, ByName: by, HideEmpty: !by, Shown: expr.Has,
 		Open: m.stats.openTags, Otags: withFilterOtags(otags, l), Computed: computed, Keep: taggerKept(l),
-		TaggerFlat: m.stats.taggerFlat, TagFilter: m.stats.tagFilter})
+		TaggerFlat: !by, TagFilter: m.stats.tagFilter})
 	if memo != nil && l != nil {
 		memo.key, memo.groups, memo.ok = key, groups, true
 	}
@@ -368,14 +366,19 @@ func (m Model) onTagger() bool {
 	return ok && r.Group == stats.TaggerGroup
 }
 
-// toggleTaggerFlat is tab on a Scryfall Tagger row. The highlight stays on
-// its tag when the other view has it, and goes to the group's first row
-// when it doesn't, rather than back to the top of the column.
-func (m *Model) toggleTaggerFlat() {
-	r, _ := m.statUnder()
-	m.stats.taggerFlat = !m.stats.taggerFlat
+// toggleStatsOrder is ctrl+s: every group by name, empty rows shown, or by
+// size, empty rows hidden. The highlight stays on its row when the other
+// order has it (a heading always does), and goes to its group's first row
+// when it doesn't (Tagger's tree and smallest tags differ), rather than
+// back to the top of the column.
+func (m *Model) toggleStatsOrder() {
+	r, ok := m.statUnder()
+	m.stats.bySize = !m.stats.bySize
+	if !ok || r.Heading {
+		return
+	}
 	for _, g := range m.statGroups() {
-		if g.Title != stats.TaggerGroup || len(g.Rows) == 0 {
+		if g.Title != r.Group || len(g.Rows) == 0 {
 			continue
 		}
 		m.pointAt(g.Rows[0])
@@ -656,27 +659,8 @@ func (m *Model) statsKey(key string) bool {
 		p.openFilter(m.stats.tagFilter)
 		p.filterStats = true
 		p.filterInput.Placeholder = "the statistics' tags: part of a name"
-	case keymap.StatsTagOrder:
-		// On a Scryfall Tagger row, the tree or the smallest tags.
-		if m.onTagger() {
-			// A filtered Tagger is flat whatever the view; tab waits.
-			if m.stats.tagFilter != "" {
-				return false
-			}
-			m.toggleTaggerFlat()
-			return true
-		}
-		// Anywhere but the tags it scales the bars: to every group, or to
-		// each group's own.
-		if !m.onTags() {
-			m.stats.groupScale = !m.stats.groupScale
-			return true
-		}
-		// The highlight stays on its tag as the tags move round it.
-		if r, ok := m.statUnder(); ok {
-			m.pointAt(r)
-		}
-		m.stats.tagsByName = !m.stats.tagsByName
+	case keymap.StatsOrder:
+		m.toggleStatsOrder()
 	default:
 		return false
 	}
@@ -766,29 +750,21 @@ func (m Model) renderStats(width int) []string {
 		expr = l.statFilter
 	}
 
-	// One scale across every group, so a glance compares them — or, with
-	// groupScale, each group to its own longest as filtered, so a long list
-	// with a few of each thing still shows the difference between them.
-	widest := 0
+	// Each group to its own longest as filtered: its biggest row is a full
+	// bar, so a long list with a few of each thing still shows the
+	// difference between them. widest is only for the counts' column.
+	widest := 1
 	groupWidest := map[string]int{}
 	for _, g := range groups {
 		for _, r := range g.Rows {
-			if r.Base > widest {
-				widest = r.Base
-			}
+			widest = max(widest, r.Base)
 			if r.Count > groupWidest[r.Group] {
 				groupWidest[r.Group] = r.Count
 			}
 		}
 	}
-	if widest == 0 {
-		widest = 1
-	}
 	scaleOf := func(r stats.Row) int {
-		if m.stats.groupScale && groupWidest[r.Group] > 0 {
-			return groupWidest[r.Group]
-		}
-		return widest
+		return max(groupWidest[r.Group], 1)
 	}
 
 	labelWidth := 0
@@ -814,7 +790,7 @@ func (m Model) renderStats(width int) []string {
 	}
 	memo := m.stats.memo
 	key := drawKey{counted: memo.keyOrZero(), width: width, odds: m.odds(),
-		expr: expr.String(), hints: m.hintsExpanded, folds: m.stats.foldGen, scale: m.stats.groupScale}
+		expr: expr.String(), hints: m.hintsExpanded, folds: m.stats.foldGen, bySize: m.stats.bySize}
 	if memo != nil && memo.ok && memo.drawnOK && memo.drawnKey == key {
 		return memo.highlight(cursor, m.tagMeaning(width))
 	}
@@ -880,19 +856,14 @@ func headingNote(expr stats.Expr, groups []stats.Group, title string) string {
 	return itoa(n) + " in filter"
 }
 
-// headingMode is a heading's note with what tab has set for its group in
-// front: the tags by count or by name, Tagger's tree or its smallest tags.
+// headingMode is a heading's note, with Scryfall Tagger's view in front:
+// its tree (by name) or its smallest tags (by size), or the tags matching
+// ctrl+/. The order of the rest is in the panel's title.
 func (m Model) headingMode(title, note string) string {
 	mode := ""
-	switch title {
-	case "Tags":
-		mode = "by count"
-		if m.stats.tagsByName {
-			mode = "by name"
-		}
-	case stats.TaggerGroup:
+	if title == stats.TaggerGroup {
 		mode = "tree"
-		if m.stats.taggerFlat {
+		if m.stats.bySize {
 			mode = "smallest"
 		}
 		if m.stats.tagFilter != "" {
@@ -1207,8 +1178,10 @@ func (m Model) statTitle() string {
 	if m.odds() > 0 {
 		t += fmt.Sprintf(" · P(≥%d in opening %d)", m.odds(), stats.HandSize)
 	}
-	if m.stats.groupScale {
-		t += " · bars per group"
+	if m.stats.bySize {
+		t += " · by size"
+	} else {
+		t += " · by name"
 	}
 	if m.stats.tagFilter != "" {
 		t += " · tags /" + m.stats.tagFilter

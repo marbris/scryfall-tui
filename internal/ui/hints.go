@@ -610,29 +610,11 @@ func (m Model) statsHints() [][2]string {
 		keys = append(keys, hint("odds", keymap.Stats, keymap.StatsOddsNext))
 	}
 	keys = append(keys, hint("close", keymap.Stats, keymap.StatsClose))
-	if m.onTags() {
-		order := "tags by name"
-		if m.stats.tagsByName {
-			order = "tags by count"
-		}
-		keys = append(keys, hint(order, keymap.Stats, keymap.StatsTagOrder))
+	order := "by size, no empty rows"
+	if m.stats.bySize {
+		order = "by name, empty rows too"
 	}
-	if m.onTagger() {
-		view := "smallest tags"
-		if m.stats.taggerFlat {
-			view = "tags as a tree"
-		}
-		if m.stats.tagFilter == "" {
-			keys = append(keys, hint(view, keymap.Stats, keymap.StatsTagOrder))
-		}
-	}
-	if !m.onTags() && !m.onTagger() {
-		scale := "bars per group"
-		if m.stats.groupScale {
-			scale = "bars on one scale"
-		}
-		keys = append(keys, hint(scale, keymap.Stats, keymap.StatsTagOrder))
-	}
+	keys = append(keys, hint(order, keymap.Stats, keymap.StatsOrder))
 	keys = append(keys, hint("filter the tags", keymap.Stats, keymap.StatsTagFilter))
 	if branch, open := m.onBranch(); branch {
 		kind := "tags"

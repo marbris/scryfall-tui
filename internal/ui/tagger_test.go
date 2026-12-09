@@ -241,15 +241,15 @@ func TestAltNOnATaggerRowCanBeTakenBackThoughItCountsNothing(t *testing.T) {
 	}
 }
 
-func TestTabOnATaggerRowShowsTheSmallestTags(t *testing.T) {
+func TestCtrlSShowsTaggersSmallestTags(t *testing.T) {
 	withTagger(t)
 	m := withCards(sized(140, 50), "f", taggedCards(), sortArrival)
 	m = pointStat(t, drive(m, "s"), stats.TaggerGroup, "removal")
 	offers := func(what string) bool { return strings.Contains(fmt.Sprint(m.statsHints()), what) }
-	if !offers("smallest tags") {
+	if !offers("by size, no empty rows") {
 		t.Error("tab isn't offered on a Tagger row")
 	}
-	m = drive(m, "tab")
+	m = drive(m, "ctrl+s")
 	body := stripANSI(strings.Join(m.renderStats(60), "\n"))
 	if !strings.Contains(body, "    removal-artifact") || strings.Contains(body, "▸ removal") {
 		t.Errorf("tab didn't list the smallest tags:\n%s", body)
@@ -257,25 +257,17 @@ func TestTabOnATaggerRowShowsTheSmallestTags(t *testing.T) {
 	if r, _ := m.statUnder(); r.Group != stats.TaggerGroup || r.Label != "removal-artifact" {
 		t.Errorf("the highlight went to %s %s, want the group's first row", r.Group, r.Label)
 	}
-	if !offers("tags as a tree") || offers("smallest tags") {
+	if !offers("by name, empty rows too") || offers("by size, no empty rows") {
 		t.Errorf("the hint didn't follow the view: %v", m.statsHints())
 	}
 	m.hintsExpanded = true
-	if view := stripANSI(m.View()); !strings.Contains(view, "tags as a tree") {
+	if view := stripANSI(m.View()); !strings.Contains(view, "by name, empty rows too") {
 		t.Errorf("the statistics column doesn't show tab's hint:\n%s", view)
 	}
 	m.hintsExpanded = false
-	m = drive(m, "tab")
+	m = drive(m, "ctrl+s")
 	if body := stripANSI(strings.Join(m.renderStats(60), "\n")); !strings.Contains(body, "▸ removal") {
 		t.Errorf("a second tab didn't bring the tree back:\n%s", body)
 	}
-	m = pointStat(t, m, stats.TypeGroup, "Instant")
-	if offers("smallest tags") || offers("tags as a tree") {
-		t.Error("tab is offered for Tagger off its rows")
-	}
-	before := m.stats.taggerFlat
-	m = drive(m, "tab")
-	if m.stats.taggerFlat != before {
-		t.Error("tab off a Tagger row switched Tagger's view")
-	}
+
 }

@@ -619,41 +619,41 @@ func (m Model) viewLeaderBar() string {
 // the screen.
 //
 // The entries come in groups — making panels, taking them away, changing
-// every list at once — set apart by a bar, and a row breaks between groups
-// rather than inside one wherever a group fits on a row.
+// every list at once — one after another, a bar between groups, and the
+// row wraps wherever it runs out of room, as one row does.
 func (m Model) leaderBarLines() []string {
 	return packGroups(leaderGroups(), maxInt(m.width-2, 1))
 }
 
-// packGroups packs groups of entries onto rows: whole groups side by side
-// while they fit, a bar between them, and a group wider than a row packed
-// onto rows of its own.
+// packGroups packs groups of entries onto rows as one wrapped row: a dot
+// between entries, a bar between groups, and a new line wherever the next
+// entry doesn't fit (the separator dropped at the break).
 func packGroups(groups [][]string, width int) []string {
 	bar := lipgloss.NewStyle().Foreground(theme.TextMuted).Render(" │ ")
 	var out []string
-	cur := ""
-	flush := func() {
-		if cur != "" {
-			out = append(out, cur)
-			cur = ""
+	cur, curW := "", 0
+	for gi, g := range groups {
+		for i, e := range g {
+			sep := leaderSep()
+			if i == 0 && gi > 0 {
+				sep = bar
+			}
+			w := lipgloss.Width(e)
+			switch {
+			case cur == "":
+				cur, curW = e, w
+			case curW+lipgloss.Width(sep)+w <= width:
+				cur += sep + e
+				curW += lipgloss.Width(sep) + w
+			default:
+				out = append(out, cur)
+				cur, curW = e, w
+			}
 		}
 	}
-	for _, g := range groups {
-		joined := strings.Join(g, leaderSep())
-		switch {
-		case textWidth(joined) > width:
-			flush()
-			out = append(out, packStyled(g, leaderSep(), width)...)
-		case cur == "":
-			cur = joined
-		case textWidth(cur)+textWidth(bar)+textWidth(joined) <= width:
-			cur += bar + joined
-		default:
-			flush()
-			cur = joined
-		}
+	if cur != "" {
+		out = append(out, cur)
 	}
-	flush()
 	return out
 }
 
@@ -723,7 +723,7 @@ func (m Model) topHeight() int {
 // keyLines is the keys line: the two keys that reach everything else, or a
 // focused bar's own keys.
 //
-// With ? on, the leader's menu stands above it, a row per group: the panels
+// With ? on, the leader's menu stands above it, wrapped as one row: the panels
 // carry their own keys, and the leader's are the ones that belong to none
 // of them.
 func (m Model) keyLines() []string {

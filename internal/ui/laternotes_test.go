@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,19 +71,86 @@ func TestACutSearchAnswerNamesTheOrderAndTheLimitComesFromTheConfig(t *testing.T
 
 func statsBody(m Model) string { return stripANSI(strings.Join(m.renderStats(70), "\n")) }
 
-func TestTheTagHeadingsSayWhatTabHasSet(t *testing.T) {
+// labelsOf is a group's row labels, in order.
+func labelsOf(m Model, group string) []string {
+	var out []string
+	for _, g := range m.statGroups() {
+		if g.Title == group {
+			for _, r := range g.Rows {
+				out = append(out, r.Label)
+			}
+		}
+	}
+	return out
+}
+
+func TestCtrlSOrdersEveryGroupByNameOrBySize(t *testing.T) {
 	withTagger(t)
 	m := withCards(sized(170, 50), "d", taggedSample(), sortArrival)
-	m = drive(m, "s")
-	body := statsBody(m)
-	if !strings.Contains(body, "Tags · by count") || !strings.Contains(body, "Scryfall Tagger · tree") {
-		t.Fatalf("the headings don't say their order:\n%s", body)
+	m = unfold(drive(m, "s"))
+	if !strings.Contains(m.statTitle(), "by name") || !strings.Contains(statsBody(m), "Scryfall Tagger · tree") {
+		t.Fatalf("by name isn't the start, or doesn't say so (title %q):\n%s", m.statTitle(), statsBody(m))
 	}
-	m = drive(pointStat(t, m, "Tags", "ramp"), "tab")
-	m = drive(pointStat(t, m, stats.TaggerGroup, "removal"), "tab")
-	body = statsBody(m)
-	if !strings.Contains(body, "Tags · by name") || !strings.Contains(body, "Scryfall Tagger · smallest") {
-		t.Errorf("tab didn't change what the headings say:\n%s", body)
+	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "ctrl+s by size, no empty rows") {
+		t.Errorf("ctrl+s isn't offered: %s", hints)
+	}
+	for _, group := range []string{"Tags", "Color (excl. lands)"} {
+		got := slices.DeleteFunc(labelsOf(m, group), func(s string) bool { return s == "untagged" })
+		sorted := slices.Clone(got)
+		slices.SortFunc(sorted, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+		if !slices.Equal(got, sorted) {
+			t.Errorf("%s by name: %v", group, got)
+		}
+	}
+	m = drive(pointStat(t, m, "Color", "Green"), "ctrl+s")
+	if !strings.Contains(m.statTitle(), "by size") || !strings.Contains(statsBody(m), "Scryfall Tagger · smallest") {
+		t.Errorf("ctrl+s didn't say it changed (title %q):\n%s", m.statTitle(), statsBody(m))
+	}
+	for _, g := range m.statGroups() {
+		if g.Title != "Tags" && g.Title != "Color (excl. lands)" {
+			continue
+		}
+		for i := 1; i < len(g.Rows); i++ {
+			if g.Rows[i].Label != "untagged" && g.Rows[i].Base > g.Rows[i-1].Base {
+				t.Errorf("%s by size: %q (%d) after %q (%d)", g.Title, g.Rows[i].Label, g.Rows[i].Base, g.Rows[i-1].Label, g.Rows[i-1].Base)
+			}
+		}
+	}
+	if r, _ := m.statUnder(); r.Label != "Green" {
+		t.Errorf("the highlight left Green for %q", r.Label)
+	}
+	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "ctrl+s by name, empty rows too") {
+		t.Errorf("ctrl+s doesn't offer the way back: %s", hints)
+	}
+	m.saveSession()
+	if s := loadSession(); !s.StatsBySize {
+		t.Error("the session doesn't keep the order")
+	}
+}
+
+func TestEmptyRowsHideBySizeAndShowByName(t *testing.T) {
+	isolate(t)
+	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
+	m = slashFilter(m, "elf")
+	m = unfold(drive(m, "s"))
+	var empty []stats.Row
+	for _, g := range m.statGroups() {
+		for _, r := range g.Rows {
+			if r.Count == 0 {
+				empty = append(empty, r)
+			}
+		}
+	}
+	if len(empty) == 0 {
+		t.Fatalf("by name, nothing reads zero:\n%s", statsBody(m))
+	}
+	m = drive(m, "ctrl+s")
+	for _, g := range m.statGroups() {
+		for _, r := range g.Rows {
+			if r.Count == 0 {
+				t.Errorf("by size, %s %q is shown at zero", g.Title, r.Label)
+			}
+		}
 	}
 }
 
@@ -116,35 +184,29 @@ func barOf(t *testing.T, m Model, label string) (filled, empty int) {
 	return
 }
 
-func TestTabOffTheTagsScalesEachGroupToItsOwn(t *testing.T) {
+func TestEachGroupsLongestRowIsAFullBar(t *testing.T) {
 	isolate(t)
 	m := withCards(sized(170, 50), "d", deckSample(), sortArrival)
 	m = unfold(drive(m, "s"))
-	// Four green cards against fourteen commons: a short bar on one scale.
-	m = pointStat(t, m, "Color", "Green")
-	before, _ := barOf(t, m, "Green")
-	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "bars per group") {
-		t.Errorf("tab isn't offered off the tags: %s", hints)
+	for _, g := range m.statGroups() {
+		top := stats.Row{}
+		for _, r := range g.Rows {
+			if r.Count > top.Count {
+				top = r
+			}
+		}
+		// Rows whose label is a word: a number would match a count.
+		if top.Count == 0 || g.Title != "Color (excl. lands)" && g.Title != "Rarity" && g.Title != stats.TypeGroup {
+			continue
+		}
+		if _, empty := barOf(t, m, top.Label); empty != 0 {
+			t.Errorf("%s's longest, %q, leaves %d cells empty", g.Title, top.Label, empty)
+		}
 	}
-	m = drive(m, "tab")
-	if !m.stats.groupScale || !strings.Contains(m.statTitle(), "bars per group") {
-		t.Fatalf("tab didn't scale per group (title %q)", m.statTitle())
-	}
-	after, empty := barOf(t, m, "Green")
-	if after <= before {
-		t.Errorf("Green's bar is %d cells per group, %d on one scale", after, before)
-	}
-	// The group's longest fills its bar.
-	if empty != 0 {
-		t.Errorf("Green, its group's longest, leaves %d cells empty", empty)
-	}
-	if hints := strings.Join(flatHints(m.statsHints()), " "); !strings.Contains(hints, "bars on one scale") {
-		t.Errorf("tab doesn't offer the way back: %s", hints)
-	}
-	// Kept in the session.
-	m.saveSession()
-	if s := loadSession(); !s.GroupScale {
-		t.Error("the session doesn't keep the scale")
+	// As filtered: narrowed to the elves, Green is still a full bar.
+	m = unfold(drive(slashFilter(m, "elf"), "s"))
+	if _, empty := barOf(t, m, "Green"); empty != 0 {
+		t.Errorf("narrowed, Green leaves %d cells empty", empty)
 	}
 }
 

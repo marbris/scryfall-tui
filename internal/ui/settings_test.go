@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"ttr/internal/deck"
 	"ttr/internal/mtg"
 	"ttr/internal/paths"
 	"ttr/internal/tagger"
@@ -334,5 +335,42 @@ func TestALongSettingStaysInsideANarrowPanel(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(frame, "\n"), "git rem") {
 		t.Error("the remote's label was squeezed out")
+	}
+}
+
+func TestThePublicRemoteIsSetInTheSettingsBesideTheGitRemote(t *testing.T) {
+	isolate(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	m := withCards(sized(160, 40), "d", deckSample(), sortArrival)
+	m, v := settingsPanel(t, m)
+	var labels []string
+	for _, r := range v.rows {
+		labels = append(labels, r.label)
+	}
+	if got := strings.Join(labels, "|"); !strings.Contains(got, "git remote|public remote") {
+		t.Fatalf("the public remote isn't beside the git remote: %s", got)
+	}
+	pointRow(t, v, "public remote")
+	if hints := fmt.Sprint(v.keys()); !strings.Contains(hints, "set the public remote") || strings.Contains(hints, "disconnect") {
+		t.Errorf("hints with none set: %s", hints)
+	}
+	m = drive(m, "enter")
+	m = typeIn(m, "/tmp/somewhere/public.git")
+	m, cmd := press(m, "enter")
+	m = settle(m, cmd)
+	if url, ok := deck.PublicRemote(); !ok || url != "/tmp/somewhere/public.git" {
+		t.Fatalf("enter set %q", url)
+	}
+	if r, _ := v.current(); !strings.Contains(r.value, "public.git (0 public)") {
+		t.Errorf("the row says %q", r.value)
+	}
+	if hints := fmt.Sprint(v.keys()); !strings.Contains(hints, "disconnect") {
+		t.Errorf("d isn't offered once set: %s", hints)
+	}
+	m, cmd = press(m, "d")
+	m = settle(m, cmd)
+	if _, ok := deck.PublicRemote(); ok || !strings.Contains(m.notice, "publishing is off") {
+		t.Errorf("d left it set (notice %q)", m.notice)
 	}
 }

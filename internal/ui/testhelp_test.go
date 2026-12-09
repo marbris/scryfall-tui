@@ -70,6 +70,8 @@ func keyMsg(k string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
 	case "ctrl+_":
 		return tea.KeyMsg{Type: tea.KeyCtrlUnderscore}
+	case "ctrl+s":
+		return tea.KeyMsg{Type: tea.KeyCtrlS}
 	}
 	if r, ok := strings.CutPrefix(k, "alt+"); ok {
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r), Alt: true}

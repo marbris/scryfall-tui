@@ -427,8 +427,9 @@ them around, so each card's tags can be looked up.
 - The info panel lists the tags of the highlighted card.
 - The statistics have a Scryfall Tagger group. Tags are nested (`removal` holds `spot-removal`,
   `sweeper` and so on), and `enter` opens a tag to show the ones under it. What a tag means shows
-  under the highlighted one, where Tagger describes it. `tab` lists the smallest tags instead, the
-  ones Tagger gave the cards themselves, commonest first; `tab` again brings the tree back.
+  under the highlighted one, where Tagger describes it. `ctrl+s` (by size) lists the smallest tags
+  instead, the ones Tagger gave the cards themselves, commonest first; `ctrl+s` again brings the tree
+  back.
 - `ctrl+t` on a Tagger tag shows it among your tags, as the filter `otag:…`.
 - `T o` writes a Tagger tag into the editing list as a tag of its own, `otag-…`.
 
@@ -438,7 +439,8 @@ them around, so each card's tags can be looked up.
 editing list's). They show bars for your tags, card types, colors, mana values (X spells get a row
 of their own), rarity, price, and last the Scryfall Tagger tags. Each group starts folded to its
 heading, and `enter` opens it; a card type opens into its subtypes. Build a filter from the rows, and
-the list and the bars narrow to the cards that match.
+the list and the bars narrow to the cards that match. Each group's biggest row, as filtered, is a full
+bar, so the rest read against it.
 
 | Key | Does |
 | --- | --- |
@@ -449,7 +451,7 @@ the list and the bars narrow to the cards that match.
 | `ctrl+b` | clear the filter |
 | `ctrl+p` | the odds of at least one card from each row in your opening seven; again for two, three, four |
 | `ctrl+t` | show the row among your tags, or take it out |
-| `tab` | on your tags: sort by name or count · on Scryfall Tagger: the smallest tags, or the tree · anywhere else: each group's bars to its own longest (as filtered), or every group on one scale. The headings say which |
+| `ctrl+s` | every group by size, biggest first, without the rows the filter has emptied (Scryfall Tagger: its smallest tags) · or by name, with them at zero (Tagger: its tree). The title says which |
 | `ctrl+/` | narrow the tag rows (yours, the computed ones, Scryfall Tagger's) to a part of a name |
 | `s` | close the statistics |
 
@@ -528,6 +530,8 @@ never overwrites one side silently.
 ```bash
 ttr sync public git@github.com:you/mtg-decks-public.git
 ```
+
+(or set it as **public remote** in the settings, `space c`, under the git remote)
 
 `P` in the lists panel makes a deck public: a folder with everything in it (its lists and its
 primer), or a list at the top level on its own. `P` on a list in a folder makes its folder public.

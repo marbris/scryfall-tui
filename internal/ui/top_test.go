@@ -3,6 +3,9 @@ package ui
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 // The keys and the last thing you did sit in two lines above the panels,
@@ -95,28 +98,42 @@ func TestWithKeysOnTheLeaderMenuStandsAboveTheKeysLine(t *testing.T) {
 	}
 }
 
-func TestTheLeaderMenuIsInItsThreeGroups(t *testing.T) {
-	// At 120 columns two rows hold it: making and taking away panels, then
-	// changing every list.
+func TestTheLeaderMenuIsOneWrappedRowInItsGroupsOrder(t *testing.T) {
+	// One row, wrapped where it runs out: making panels, then taking them
+	// away, then changing every list, a bar between the groups.
 	m := drive(withCards(sized(120, 30), "f", sample(), sortArrival), "space")
 	if got := len(m.leaderBarLines()); got > topRows {
 		t.Errorf("at 120 columns the leader's menu takes %d lines:\n%s", got, topBlock(m))
 	}
-	// At 80 each group has a row: nothing lost, nothing split.
 	m = drive(withCards(sized(80, 30), "f", sample(), sortArrival), "space")
 	lines := m.leaderBarLines()
-	if len(lines) != 3 {
-		t.Fatalf("at 80 columns the menu takes %d lines, want a row a group:\n%s", len(lines), topBlock(m))
+	if len(lines) < 2 {
+		t.Fatalf("at 80 columns the menu doesn't wrap:\n%s", topBlock(m))
 	}
-	for i, want := range [][]string{
-		{"f find", "d decks", "r rules", "c settings", "g goldfish", "n copy", "u undo close"},
-		{"x close", "o only"},
-		{"w commit all", "s git push", ". sort all", "/ filter", "b clear all", "t lend tags"},
-	} {
-		for _, w := range want {
-			if !strings.Contains(stripANSI(lines[i]), w) {
-				t.Errorf("row %d lacks %q: %q", i+1, w, stripANSI(lines[i]))
-			}
+	flat := stripANSI(strings.Join(lines, " "))
+	order := []string{"f find", "d decks", "r rules", "c settings", "g goldfish", "n copy", "u undo close",
+		"x close", "o only", "w commit all", "s git push", ". sort all", "/ filter", "b clear all", "t lend tags"}
+	at := -1
+	for _, w := range order {
+		i := strings.Index(flat, w)
+		if i < at {
+			t.Errorf("%q is out of order in %q", w, flat)
 		}
+		at = i
+	}
+	wide := stripANSI(strings.Join(drive(withCards(sized(200, 30), "f", sample(), sortArrival), "space").leaderBarLines(), " "))
+	if !strings.Contains(wide, "u undo close │ x close") || !strings.Contains(wide, "o only │ w commit all") {
+		t.Errorf("no bar between the groups: %q", wide)
+	}
+	// In color, measured without the escapes: they take no room.
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	if colored := m.leaderBarLines(); len(colored) != len(lines) {
+		t.Errorf("in color the menu takes %d lines, %d without", len(colored), len(lines))
+	}
+	lipgloss.SetColorProfile(termenv.Ascii)
+	// Groups share a line: a row breaks where it runs out, not per group.
+	if second := stripANSI(lines[1]); !strings.Contains(second, "o only │ w commit all") {
+		t.Errorf("the groups each took a row: %q", second)
 	}
 }
