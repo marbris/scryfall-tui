@@ -117,6 +117,7 @@ const (
 	DecksGlobalTags Action = "global-tags"
 	DecksPrimer     Action = "primer"
 	DecksPublic     Action = "public"
+	DecksFollow     Action = "follow"
 
 	RulesOrderNext Action = "order.next"
 	RulesOrderPrev Action = "order.prev"
@@ -303,6 +304,8 @@ var defaults = []binding{
 	// P: the deck's folder (or a top-level list) public, pushed by space s to
 	// the public repository; again: private.
 	{Decks, DecksPublic, k("P")},
+	// f: a deck in a followed git repository, followed on its own.
+	{Decks, DecksFollow, k("f")},
 
 	{Rules, RulesOrderNext, k(".")},
 	{Rules, RulesOrderPrev, k(">")},

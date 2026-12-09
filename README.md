@@ -560,6 +560,17 @@ as its primer. `gx` opens it on moxfield.com. Opening a user's folder asks Moxfi
 made since shows up. A user with thousands of decks takes a minute or so, because Moxfield asks
 apps to slow down; Tutor says so while it waits.
 
+### Following public decks in git
+
+`i` in the lists panel also takes the URL of a git repository of decks, such as a friend's public
+decks (see [Git and sync](#git-and-sync)) or any repository of `.list` files. It shows under
+`remote` as a folder of its decks; a deck is a folder in the repository, and opens to its lists,
+with its primer in the info panel. `enter` on a list looks at it, read-only. `f` follows a deck on
+its own: it moves up to the top of `remote` and is kept in step with the repository, which Tutor
+fetches again each time the lists panel opens. `c` copies a list (or a deck's main list) into your
+lists, and `C` the whole deck, primer and all, as a folder of yours that you can change. `d`
+unfollows a deck or the repository.
+
 ## Command line
 
 `ttr` on its own opens the panels you left. It also works without the interface:
@@ -664,7 +675,8 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 | Key | Does |
 | --- | --- |
 | `enter` | open a folder, or a list in a new panel to the left |
-| `i` | follow a Moxfield user or deck |
+| `i` | follow a Moxfield user or deck, or a git repository of decks |
+| `f` | follow a deck of a followed git repository on its own, or stop |
 | `/` `.` | filter / sort the lists |
 | `n` `r` | new list / rename (renaming to `aggro/mono-red` moves it into the folder `aggro`) |
 | `c` `C` | copy / on a Moxfield deck: copy the whole deck (lists and primer) as a folder |

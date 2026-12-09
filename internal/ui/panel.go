@@ -67,7 +67,7 @@ func (k Kind) prompt() string {
 		}
 		return "scryfall"
 	case KindDecks:
-		return "moxfield user or deck url"
+		return "moxfield user or deck, or a git repository url"
 	case KindRules:
 		return "rules"
 	}
@@ -85,7 +85,7 @@ func (k Kind) barLabel() string {
 		}
 		return "search scryfall"
 	case KindDecks:
-		return "search moxfield"
+		return "follow moxfield or git"
 	case KindRules:
 		return "search the rules"
 	}

@@ -101,7 +101,7 @@ func TestTheDecksPanelHasItsOwnKeys(t *testing.T) {
 	if !strings.Contains(got, "decks") {
 		t.Errorf("headed:\n%s", got)
 	}
-	for _, want := range []string{"search moxfield", "new", "rename", "git push"} {
+	for _, want := range []string{"follow moxfield or git", "new", "rename", "git push"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q is missing:\n%s", want, got)
 		}

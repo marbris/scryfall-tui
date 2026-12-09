@@ -318,6 +318,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tokensMsg:
 		return m.handleTokens(msg)
 
+	case repoFetchedMsg:
+		return m.handleRepoFetched(msg)
 	case userDecksFetchedMsg:
 		return m.handleUserDecksFetched(msg)
 

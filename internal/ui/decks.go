@@ -72,7 +72,7 @@ func (m *Model) openEntry(l *deckList, p *panel) tea.Cmd {
 		return nil
 	}
 	switch e.kind {
-	case entryLocal, entryRemote, entryUserDeck:
+	case entryLocal, entryRemote, entryUserDeck, entryRepoList:
 	default:
 		return nil
 	}
@@ -93,8 +93,97 @@ func (m *Model) openEntry(l *deckList, p *panel) tea.Cmd {
 		// Already listed under its author, so looking doesn't follow it.
 		target.title = e.name
 		return openRemoteDeck(target.id, true, e.id, false)
+	case entryRepoList:
+		target.title = e.name
+		return openRepoList(target.id, e.repo, e.rel)
 	}
 	return nil
+}
+
+// openRepoList opens a list of a followed repository, read-only.
+func openRepoList(panelID int, url, rel string) tea.Cmd {
+	return func() tea.Msg {
+		info, cards, err := deck.OpenRepoList(url, rel)
+		return deckOpenedMsg{panel: panelID, newPane: true, info: info, cards: cards, err: err}
+	}
+}
+
+// repoFetchedMsg is a followed repository cloned or brought up to date.
+type repoFetchedMsg struct {
+	url string
+	err error
+}
+
+// fetchRepo clones a followed repository or fetches it again.
+func fetchRepo(url string) tea.Cmd {
+	return func() tea.Msg { return repoFetchedMsg{url: url, err: deck.FetchRepo(url)} }
+}
+
+// fetchRepoAgain fetches a repository when its folder opens, as a person's
+// decks are, so a deck published a minute ago shows.
+func (l *deckList) fetchRepoAgain(url string) tea.Cmd {
+	if l.fetching[url] {
+		return nil
+	}
+	l.fetching[url] = true
+	l.refresh()
+	return fetchRepo(url)
+}
+
+// refreshRepos fetches every followed repository, behind the lists panel
+// opening: the decks followed out of them stay in step with their source.
+func refreshRepos(l *deckList) tea.Cmd {
+	b := deck.LoadBookmarks()
+	seen := map[string]bool{}
+	var cmds []tea.Cmd
+	for _, r := range b.Repos {
+		seen[r.URL] = true
+	}
+	for _, d := range b.RepoDecks {
+		seen[d.URL] = true
+	}
+	for url := range seen {
+		if l != nil {
+			l.fetching[url] = true
+		}
+		cmds = append(cmds, fetchRepo(url))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m Model) handleRepoFetched(msg repoFetchedMsg) (tea.Model, tea.Cmd) {
+	for _, p := range m.ws.panels {
+		for _, v := range p.stack {
+			if l, ok := v.(*deckList); ok {
+				delete(l.fetching, msg.url)
+			}
+		}
+	}
+	if msg.err != nil {
+		m.notice = msg.err.Error()
+	}
+	return m, reloadDecks
+}
+
+// followRepoDeck follows a deck of a repository on its own, or stops: it
+// moves to the top of the remote folder, and back.
+func followRepoDeck(url, dir string, follow bool) tea.Cmd {
+	return func() tea.Msg {
+		b := deck.LoadBookmarks()
+		b.SetRepoDeck(url, dir, follow)
+		if err := deck.SaveBookmarks(b); err != nil {
+			return noticeMsg{err: err}
+		}
+		name := dir
+		if d, ok := deck.FindRepoDeck(url, dir); ok {
+			name = d.Name
+		}
+		if !follow {
+			deck.ForgetRepoIfUnused(url)
+			return noticeMsg{text: "stopped following " + name}
+		}
+		return noticeMsg{text: "following " + name + ", kept in step with " + deck.RepoName(url)}
+	}
 }
 
 func openLocalDeck(panelID int, newPane bool, slug string) tea.Cmd {
@@ -306,6 +395,16 @@ func (m *Model) deleteEntry(l *deckList, e deckEntry) tea.Cmd {
 			}
 			deck.ForgetUserDecks(e.user)
 			return noticeMsg{text: "stopped following " + e.user}
+		case entryRepo:
+			b := deck.LoadBookmarks()
+			b.RemoveRepo(e.repo)
+			if err := deck.SaveBookmarks(b); err != nil {
+				return noticeMsg{err: err}
+			}
+			deck.ForgetRepoIfUnused(e.repo)
+			return noticeMsg{text: "stopped following " + e.name}
+		case entryRepoDeck:
+			return followRepoDeck(e.repo, e.rel, false)()
 		}
 		return nil
 	}
@@ -329,6 +428,37 @@ func copyEntry(e deckEntry) tea.Cmd {
 			copied.Entries = d.Entries
 			if _, _, err := deck.SaveVersioned(slug, copied); err != nil {
 				return noticeMsg{err: err}
+			}
+			return noticeMsg{text: "copied to " + slug}
+
+		case entryRepoList, entryRepoDeck:
+			rel := e.rel
+			if e.kind == entryRepoDeck {
+				d, ok := deck.FindRepoDeck(e.repo, e.rel)
+				if !ok {
+					return noticeMsg{err: fmt.Errorf("%s isn't in %s any more", e.name, e.user)}
+				}
+				rel = d.Main().Path
+			}
+			f, err := deck.ReadRepoList(e.repo, rel)
+			if err != nil {
+				return noticeMsg{err: err}
+			}
+			name := f.Name
+			if name == "" {
+				name = path.Base(rel)
+			}
+			slug := deck.Slugify(name)
+			existed := deck.Exists(slug)
+			subject, err := deck.CopyRepoList(e.repo, rel, slug)
+			if err != nil {
+				return noticeMsg{err: err}
+			}
+			if existed {
+				if subject == "" {
+					return noticeMsg{text: slug + " is already up to date"}
+				}
+				return noticeMsg{text: "synced " + slug + ": " + subject}
 			}
 			return noticeMsg{text: "copied to " + slug}
 
@@ -362,6 +492,17 @@ func copyEntry(e deckEntry) tea.Cmd {
 // is lost).
 func copyEntryBoth(e deckEntry) tea.Cmd {
 	return func() tea.Msg {
+		if e.kind == entryRepoDeck || e.kind == entryRepoList {
+			d, ok := deck.FindRepoDeck(e.repo, e.deckRel)
+			if !ok {
+				return noticeMsg{err: fmt.Errorf("that deck isn't in %s any more", e.user)}
+			}
+			folder, err := deck.CopyRepoDeck(d)
+			if err != nil {
+				return noticeMsg{err: err}
+			}
+			return noticeMsg{text: "copied " + d.Name + " to " + folder + "/"}
+		}
 		if e.kind != entryRemote && e.kind != entryUserDeck {
 			return noticeMsg{text: "C copies a remote deck with its other lists"}
 		}
@@ -657,6 +798,9 @@ func renameFolderCmd(e deckEntry, name string) tea.Cmd {
 // followingNotice is what shows while a follow asks Moxfield, which for a big
 // account takes half a minute (a page at a time, resting when Moxfield asks).
 func followingNotice(input string) string {
+	if deck.IsRepoURL(input) {
+		return "fetching " + deck.RepoName(input) + "…"
+	}
 	return "asking Moxfield for " + strings.TrimSpace(input) + "…"
 }
 
@@ -666,6 +810,18 @@ func followingNotice(input string) string {
 func follow(input string) tea.Cmd {
 	return func() tea.Msg {
 		b := deck.LoadBookmarks()
+
+		if url := strings.TrimSpace(input); deck.IsRepoURL(url) {
+			if err := deck.FetchRepo(url); err != nil {
+				return noticeMsg{err: err}
+			}
+			b.AddRepo(url)
+			if err := deck.SaveBookmarks(b); err != nil {
+				return noticeMsg{err: err}
+			}
+			n := len(deck.RepoDecks(url))
+			return noticeMsg{text: "following " + deck.RepoName(url) + ": " + itoa(n) + " " + plural("deck", n)}
+		}
 
 		if id, d, ok := moxfield.DeckRef(input); ok {
 			name := id
@@ -751,7 +907,7 @@ func reloadDecks() tea.Msg { return reloadDecksMsg{} }
 // the legality of the local decks, from the cache, and the summary of the
 // followed ones, from Moxfield. Both fill in beside the rows as they arrive.
 func loadDecks(l *deckList) tea.Cmd {
-	return tea.Batch(checkLegality(l.localSlugs()), refreshRemotes())
+	return tea.Batch(checkLegality(l.localSlugs()), refreshRemotes(), refreshRepos(l))
 }
 
 // ── Legality ────────────────────────────────────────────────────

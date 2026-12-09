@@ -45,6 +45,10 @@ type Remote struct {
 type Bookmarks struct {
 	Remotes []Remote `json:"remotes,omitempty"`
 	Users   []string `json:"users,omitempty"`
+	// Repos are git repositories of decks you follow (remote.go), and
+	// RepoDecks the decks in them followed one by one.
+	Repos     []Repo     `json:"repos,omitempty"`
+	RepoDecks []RepoDeck `json:"repoDecks,omitempty"`
 }
 
 func bookmarksPath() string { return filepath.Join(paths.Data(), bookmarksFile) }

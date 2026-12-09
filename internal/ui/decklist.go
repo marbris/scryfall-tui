@@ -46,7 +46,19 @@ const (
 	// folder after the pinned lists, so one that counts nothing in the lists
 	// open still has a row to take it out from. Its slug is the tag's name.
 	entryCtag
+	// entryRepo is a followed git repository of decks, a folder of them
+	// under remote; entryRepoDeck one of its decks, a folder of its lists
+	// (at remote's top when it's followed on its own); entryRepoList one
+	// of those lists, which opens read-only.
+	entryRepo
+	entryRepoDeck
+	entryRepoList
 )
+
+// folderLike reports whether a row is drawn and opened as a folder.
+func folderLike(k entryKind) bool {
+	return k == entryFolder || k == entryUser || k == entryRepo || k == entryRepoDeck
+}
 
 // letterOf is a row's kind letter: P for a list of yours that is public.
 func letterOf(e deckEntry) string {
@@ -58,7 +70,7 @@ func letterOf(e deckEntry) string {
 
 func (k entryKind) letter() string {
 	switch k {
-	case entryRemote, entryUserDeck:
+	case entryRemote, entryUserDeck, entryRepoList:
 		return "R"
 	case entryUser:
 		return "U"
@@ -82,6 +94,30 @@ const globalTagsFolder = "global tags"
 // virtualFolder reports whether a folder is built by the panel rather than
 // found on disk.
 func virtualFolder(f string) bool { return f == remoteFolder || f == globalTagsFolder }
+
+// repoFolder is where a followed repository's decks sit in the tree.
+func repoFolder(url string) string { return remoteFolder + "/" + deck.RepoKey(url) }
+
+// repoDeckEntries is a repository's deck as rows: the deck, a folder in
+// parent, and its lists in it.
+func repoDeckEntries(d deck.RepoDeckInfo, parent string, followed bool) []deckEntry {
+	seg := strings.ReplaceAll(d.Path, "/", "~")
+	if followed {
+		seg = deck.RepoKey(d.URL) + "~" + seg
+	}
+	slug := parent + "/" + seg
+	out := []deckEntry{{
+		kind: entryRepoDeck, name: d.Name, slug: slug, repo: d.URL, rel: d.Path, deckRel: d.Path,
+		count: len(d.Lists), user: deck.RepoName(d.URL), primerFile: d.Primer, followed: followed,
+	}}
+	for _, l := range d.Lists {
+		out = append(out, deckEntry{
+			kind: entryRepoList, name: l.Name, slug: slug + "/" + path.Base(l.Path), repo: d.URL,
+			rel: l.Path, deckRel: d.Path, parent: slug, user: deck.RepoName(d.URL), primerFile: d.Primer,
+		})
+	}
+	return out
+}
 
 // userFolder is where a followed person's decks sit in the tree.
 func userFolder(user string) string { return remoteFolder + "/" + strings.ToLower(user) }
@@ -122,6 +158,14 @@ type deckEntry struct {
 
 	// public is a folder or list of yours that is public: in it, or it.
 	public bool
+
+	// repo is a followed repository's URL, on its rows and its decks' and
+	// lists'; rel is the deck's directory or the list's path in it, deckRel
+	// a list's deck's. parent is the folder a list sits in, primerFile a
+	// repository deck's primer on disk, and followed a deck followed on its
+	// own.
+	repo, rel, deckRel, parent, primerFile string
+	followed                               bool
 
 	// folder is a local deck's location — the folder part of its slug, empty at
 	// the top level. The grouped tree shows it as the branch a deck sits under;
@@ -310,6 +354,24 @@ func (l *deckList) reload() {
 		})
 	}
 
+	// A repository is a folder of its decks; a deck followed on its own
+	// sits at the top of remote instead, and only there.
+	for _, r := range b.Repos {
+		decks := deck.RepoDecks(r.URL)
+		folder := repoFolder(r.URL)
+		all = append(all, deckEntry{kind: entryRepo, name: deck.RepoName(r.URL), repo: r.URL, slug: folder, count: len(decks)})
+		for _, d := range decks {
+			if !b.FollowsRepoDeck(d.URL, d.Path) {
+				all = append(all, repoDeckEntries(d, folder, false)...)
+			}
+		}
+	}
+	for _, f := range b.RepoDecks {
+		if d, ok := deck.FindRepoDeck(f.URL, f.Path); ok {
+			all = append(all, repoDeckEntries(d, remoteFolder, true)...)
+		}
+	}
+
 	l.all = all
 	l.refresh()
 }
@@ -379,6 +441,11 @@ func (l *deckList) buildTree() []deckEntry {
 			people[e.slug] = e
 		case entryUserDeck:
 			leaves = append(leaves, leaf{e, userFolder(e.user)})
+		case entryRepo, entryRepoDeck:
+			hasMox = true
+			people[e.slug] = e
+		case entryRepoList:
+			leaves = append(leaves, leaf{e, e.parent})
 		}
 	}
 	// The computed tags come after the pinned lists, whatever the order.
@@ -458,8 +525,14 @@ func (l *deckList) buildTree() []deckEntry {
 			}
 			if person, ok := people[f]; ok {
 				row = person
-				row.depth, row.count, row.open = depth, count[f], open
-				row.loading = l.fetching[strings.ToLower(person.user)]
+				row.depth, row.open = depth, open
+				switch person.kind {
+				case entryUser:
+					row.count = count[f]
+					row.loading = l.fetching[strings.ToLower(person.user)]
+				case entryRepo:
+					row.loading = l.fetching[person.repo]
+				}
 			}
 			out = append(out, row)
 			if open {
@@ -500,7 +573,7 @@ func folderOf(slug string) string {
 func pathBase(p string) string { return path.Base(p) }
 
 func matchesEntry(e deckEntry, terms []string) bool {
-	hay := strings.ToLower(e.name + " " + e.slug + " " + e.format + " " + e.user + " " + letterOf(e))
+	hay := strings.ToLower(e.name + " " + e.slug + " " + e.format + " " + e.user + " " + e.repo + " " + letterOf(e))
 	for _, t := range terms {
 		if !strings.Contains(hay, t) {
 			return false
@@ -559,7 +632,7 @@ func (l *deckList) title() string { return "decks" }
 func (l *deckList) subtitle() string {
 	leaves := 0
 	for _, r := range l.rows {
-		if r.kind != entryFolder && r.kind != entryUser && r.kind != entryCtag && !r.tagRef {
+		if !folderLike(r.kind) && r.kind != entryCtag && !r.tagRef {
 			leaves++
 		}
 	}
@@ -633,7 +706,7 @@ type deckCols struct {
 func measureDeckCols(rows []deckEntry, width int) deckCols {
 	var c deckCols
 	for _, e := range rows {
-		if e.kind == entryFolder || e.kind == entryUser || e.kind == entryCtag {
+		if folderLike(e.kind) || e.kind == entryCtag {
 			continue // folders and computed tags draw their own rows, without these columns
 		}
 		c.pips = maxInt(c.pips, textWidth(manaPips(e.colours)))
@@ -697,7 +770,7 @@ func renderEntryCols(e deckEntry, cols deckCols, width int, under bool) string {
 
 	indent := strings.Repeat("  ", e.depth)
 
-	if e.kind == entryFolder || e.kind == entryUser {
+	if folderLike(e.kind) {
 		return renderFolderRow(e, indent, width, under)
 	}
 	if e.kind == entryCtag {
@@ -734,7 +807,7 @@ func renderEntryCols(e deckEntry, cols deckCols, width int, under bool) string {
 	if e.depth == 0 && e.folder != "" {
 		suffix = "  " + e.folder
 	}
-	if e.depth == 0 && e.kind == entryUserDeck {
+	if e.depth == 0 && (e.kind == entryUserDeck || e.kind == entryRepoList) {
 		suffix = "  " + e.user
 	}
 	avail := maxInt(width-tailWidth-1, 0)
@@ -744,7 +817,7 @@ func renderEntryCols(e deckEntry, cols deckCols, width int, under bool) string {
 	switch {
 	case e.broken:
 		nameStyle = nameStyle.Foreground(theme.Error)
-	case e.kind == entryRemote || e.kind == entryUserDeck:
+	case e.kind == entryRemote || e.kind == entryUserDeck || e.kind == entryRepoList:
 		nameStyle = nameStyle.Foreground(theme.TextDim)
 	}
 	if under {
@@ -789,7 +862,7 @@ func renderFolderRow(e deckEntry, indent string, width int, under bool) string {
 
 	colour := theme.Accent
 	switch {
-	case e.kind == entryUser:
+	case e.kind == entryUser, e.kind == entryRepo:
 		colour = theme.Info
 	case e.slug == remoteFolder:
 		colour = theme.Special
@@ -875,10 +948,13 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 	case keymap.DecksFilter:
 		p.openFilter(l.filter)
 	case keymap.DecksOpen:
-		if e, ok := l.current(); ok && (e.kind == entryFolder || e.kind == entryUser) {
+		if e, ok := l.current(); ok && folderLike(e.kind) {
 			l.toggleFolder(e.slug)
 			if e.kind == entryUser && l.expanded[e.slug] {
 				return true, l.fetchUserAgain(e.user)
+			}
+			if e.kind == entryRepo && l.expanded[e.slug] {
+				return true, l.fetchRepoAgain(e.repo)
 			}
 			return true, nil
 		}
@@ -898,14 +974,19 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 		}
 
 	case keymap.DecksCopy:
-		if e, ok := l.current(); ok && e.kind != entryFolder && e.kind != entryUser && e.kind != entryCtag {
+		if e, ok := l.current(); ok && !folderLike(e.kind) && e.kind != entryCtag || e.kind == entryRepoDeck {
 			return true, copyEntry(e)
 		}
 
 	case keymap.DecksCopyBoth:
-		// A remote's Considering list, alongside the main copy c would take.
-		if e, ok := l.current(); ok && (e.kind == entryRemote || e.kind == entryUserDeck) {
+		// The whole deck as a folder of yours.
+		if e, ok := l.current(); ok && (e.kind == entryRemote || e.kind == entryUserDeck || e.kind == entryRepoDeck || e.kind == entryRepoList) {
 			return true, copyEntryBoth(e)
+		}
+
+	case keymap.DecksFollow:
+		if e, ok := l.current(); ok && (e.kind == entryRepoDeck || e.kind == entryRepoList) {
+			return true, followRepoDeck(e.repo, e.deckRel, !e.followed && !l.followedDeck(e))
 		}
 
 	// ── Moving decks between folders ─────────────────────────────
@@ -945,7 +1026,7 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 
 	case keymap.DecksDelete:
 		e, ok := l.current()
-		if !ok || e.kind == entryFolder || e.kind == entryUserDeck {
+		if !ok || e.kind == entryFolder || e.kind == entryUserDeck || e.kind == entryRepoList || (e.kind == entryRepoDeck && !e.followed) {
 			// A folder goes when its last deck does; a person's deck goes
 			// when you stop following them.
 			return true, nil
@@ -983,7 +1064,7 @@ func (l *deckList) toggleFolder(slug string) {
 	l.expanded[slug] = !l.expanded[slug]
 	l.refresh()
 	for i, r := range l.rows {
-		if (r.kind == entryFolder || r.kind == entryUser) && r.slug == slug {
+		if folderLike(r.kind) && r.slug == slug {
 			l.cursor.at = i
 			break
 		}
@@ -1002,7 +1083,7 @@ func (l *deckList) currentFolder() string {
 		return e.slug
 	case entryLocal:
 		return folderOf(e.slug)
-	case entryRemote, entryUser, entryUserDeck:
+	case entryRemote, entryUser, entryUserDeck, entryRepo, entryRepoDeck, entryRepoList:
 		return remoteFolder
 	case entryCtag:
 		return globalTagsFolder
@@ -1087,11 +1168,37 @@ func (l *deckList) info(width int) []string {
 		out = append(append(out, ""), ctagInfo(e.slug, width)...)
 	case entryUser:
 		facts("Moxfield user", plural(itoa(e.count)+" public deck", e.count))
+	case entryRepo:
+		facts("git repository", plural(itoa(e.count)+" deck", e.count))
+		out = append(out, wrapStyled(e.repo, width, dim)...)
+	case entryRepoDeck:
+		from := "from " + e.user
+		if e.followed {
+			from = "followed, from " + e.user
+		}
+		facts(from, plural(itoa(e.count)+" list", e.count))
+	case entryRepoList:
+		facts("from "+e.user, "read-only")
+	}
+	if primer != "" {
+		primer = deck.PrimerPath(primer)
+	} else if e.kind == entryRepoDeck || e.kind == entryRepoList {
+		primer = e.primerFile
 	}
 	if primer != "" {
 		out = append(append(out, ""), l.primerLines(primer, width)...)
 	}
 	return out
+}
+
+// followedDeck reports whether a repository's deck is followed on its own.
+func (l *deckList) followedDeck(e deckEntry) bool {
+	for _, r := range l.all {
+		if r.kind == entryRepoDeck && r.followed && r.repo == e.repo && r.rel == e.deckRel {
+			return true
+		}
+	}
+	return false
 }
 
 // primerCache is a primer as last drawn, so a frame doesn't read and lay
@@ -1103,21 +1210,21 @@ type primerCache struct {
 	lines []string
 }
 
-// primerLines is a primer drawn to width.
-func (l *deckList) primerLines(rel string, width int) []string {
-	info, err := os.Stat(deck.PrimerPath(rel))
+// primerLines is a primer, the file on disk, drawn to width.
+func (l *deckList) primerLines(file string, width int) []string {
+	info, err := os.Stat(file)
 	if err != nil {
 		return nil
 	}
-	if c := l.primer; c != nil && c.rel == rel && c.mod.Equal(info.ModTime()) && c.width == width {
+	if c := l.primer; c != nil && c.rel == file && c.mod.Equal(info.ModTime()) && c.width == width {
 		return c.lines
 	}
-	text, err := deck.ReadPrimer(rel)
+	body, err := os.ReadFile(file)
 	if err != nil {
 		return nil
 	}
-	lines := renderMarkdown(text, width)
-	l.primer = &primerCache{rel: rel, mod: info.ModTime(), width: width, lines: lines}
+	lines := renderMarkdown(string(body), width)
+	l.primer = &primerCache{rel: file, mod: info.ModTime(), width: width, lines: lines}
 	return lines
 }
 
@@ -1204,7 +1311,7 @@ func legalMark(e deckEntry, mark string) string {
 func (l *deckList) keys() []hintGroup {
 	e, _ := l.current()
 	decks := [][2]string{hint("open/fold", keymap.Decks, keymap.DecksOpen)}
-	if e.kind == entryRemote || e.kind == entryUserDeck {
+	if e.kind == entryRemote || e.kind == entryUserDeck || e.kind == entryRepoList {
 		decks = [][2]string{hint("look", keymap.Decks, keymap.DecksOpen)}
 	}
 	decks = append(decks,
@@ -1214,12 +1321,20 @@ func (l *deckList) keys() []hintGroup {
 	switch e.kind {
 	case entryLocal:
 		decks = append(decks, hint("copy", keymap.Decks, keymap.DecksCopy))
-	case entryRemote, entryUserDeck:
+	case entryRemote, entryUserDeck, entryRepoDeck, entryRepoList:
 		decks = append(decks, hint("copy the list/the whole deck as a folder", keymap.Decks, keymap.DecksCopy, keymap.DecksCopyBoth))
 	}
+	if e.kind == entryRepoDeck || e.kind == entryRepoList {
+		what := "follow the deck"
+		if e.followed || l.followedDeck(e) {
+			what = "unfollow the deck"
+		}
+		decks = append(decks, hint(what, keymap.Decks, keymap.DecksFollow))
+	}
 	switch {
-	case e.kind == entryUser || e.kind == entryRemote:
+	case e.kind == entryUser || e.kind == entryRemote || e.kind == entryRepo || (e.kind == entryRepoDeck && e.followed):
 		decks = append(decks, hint("unfollow", keymap.Decks, keymap.DecksDelete))
+	case e.kind == entryRepoDeck || e.kind == entryRepoList:
 	case e.tagRef:
 		// Under the global tags a list is a pin: t and d both take it out.
 		decks = append(decks, hint("unpin from the global tags", keymap.Decks, keymap.DecksGlobalTags, keymap.DecksDelete))
