@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -267,8 +268,8 @@ func TestDUnderTheGlobalTagsUnpinsAndNeverDeletes(t *testing.T) {
 		t.Fatalf("no row under the global tags: %v", l.rows)
 	}
 	l.cursor.at = at
-	if info := stripANSI(strings.Join(l.info(60), " ")); !strings.Contains(info, "t d: unpin from the global tags") {
-		t.Errorf("its information doesn't say d unpins: %s", info)
+	if keys := fmt.Sprint(l.keys()); !strings.Contains(keys, "t d unpin from the global tags") {
+		t.Errorf("its keys don't say d unpins: %s", keys)
 	}
 	m = drive(m, "d")
 	if l.confirming != nil {

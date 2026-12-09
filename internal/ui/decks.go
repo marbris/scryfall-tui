@@ -2,7 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -383,6 +386,41 @@ func copyEntryBoth(e deckEntry) tea.Cmd {
 		}
 		return noticeMsg{text: "copied to " + mainSlug + " and " + consSlug}
 	}
+}
+
+// editPrimer opens a primer in $VISUAL or $EDITOR (vi without either),
+// made first if it isn't there, and commits it when the editor closes: an
+// empty one is taken away again.
+func editPrimer(rel, name string) tea.Cmd {
+	file := deck.PrimerPath(rel)
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		return func() tea.Msg { return noticeMsg{err: err} }
+	}
+	return tea.ExecProcess(primerEditor(file), func(err error) tea.Msg {
+		if err != nil {
+			return noticeMsg{err: fmt.Errorf("the editor: %w", err)}
+		}
+		if err := deck.RecordPrimer(rel, "Primer for "+name); err != nil {
+			return noticeMsg{err: err}
+		}
+		if _, err := os.Stat(file); err != nil {
+			return noticeMsg{text: "no primer for " + name}
+		}
+		return noticeMsg{text: "primer for " + name + " saved"}
+	})
+}
+
+// primerEditor is the editor command for a file: $VISUAL, else $EDITOR,
+// else vi. Either may carry flags ("code -w").
+func primerEditor(file string) *exec.Cmd {
+	editor := strings.Fields(os.Getenv("VISUAL"))
+	if len(editor) == 0 {
+		editor = strings.Fields(os.Getenv("EDITOR"))
+	}
+	if len(editor) == 0 {
+		editor = []string{"vi"}
+	}
+	return exec.Command(editor[0], append(editor[1:], file)...)
 }
 
 // uniqueName finds a name whose slug isn't taken, so copying twice gives you

@@ -115,6 +115,7 @@ const (
 	DecksPut        Action = "put"
 	DecksDelete     Action = "delete"
 	DecksGlobalTags Action = "global-tags"
+	DecksPrimer     Action = "primer"
 
 	RulesOrderNext Action = "order.next"
 	RulesOrderPrev Action = "order.prev"
@@ -296,6 +297,8 @@ var defaults = []binding{
 	{Decks, DecksYank, k("y")},
 	{Decks, DecksPut, k("p")},
 	{Decks, DecksGlobalTags, k("t")},
+	// m: the primer, the Markdown on how to play the deck, in $EDITOR.
+	{Decks, DecksPrimer, k("m")},
 
 	{Rules, RulesOrderNext, k(".")},
 	{Rules, RulesOrderPrev, k(">")},

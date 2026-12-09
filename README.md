@@ -528,6 +528,15 @@ within a second, and edits to the same list from two of them are merged card by 
 changed the same card, the later edit wins. The same goes for a list edited in a text editor while
 Tutor has it open.
 
+### Primers
+
+A primer says how to play a deck, in Markdown. A folder is one deck's home (the list, its
+considering list, a development copy), so its primer is `primer.md` in the folder; a list at the top
+level keeps one beside it, under its own name (`belakor.md`). The info panel draws the highlighted
+list's or folder's primer under a line of facts about it: headings, lists, quotes, bold and italic,
+code and links. `m` in the lists panel opens the primer in your editor (`$VISUAL` or `$EDITOR`, `vi`
+without either), making it if there isn't one, and commits it when you close the editor.
+
 ### Moxfield
 
 `i` in the lists panel follows a Moxfield user (or opens a deck URL). Their public decks stay under
@@ -647,6 +656,7 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 | `y` `x` `p` | yank / cut / put into this folder |
 | `d` | delete; under `global tags`: unpin a list, or take out a filter kept as a tag |
 | `t` | pin to the global tags, or unpin |
+| `m` | write or edit the primer of a list or folder, in your editor |
 | `gv` | the list's versions: `r` bring one back, `c` copy it, `/` filter them |
 | `gx` | open a Moxfield deck on moxfield.com |
 | `gm` | copy a list of yours to the clipboard, tags and all, for Moxfield's import |

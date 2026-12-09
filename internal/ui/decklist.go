@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"path"
 	"slices"
 	"sort"
@@ -176,6 +177,9 @@ type deckList struct {
 	// fetching is the people whose decks are being fetched, so their row can
 	// say so rather than looking empty.
 	fetching map[string]bool
+
+	// primer is the highlighted row's primer as last drawn.
+	primer *primerCache
 }
 
 // deckMove is a deck picked up for a move (cut) or a copy (yank).
@@ -889,6 +893,11 @@ func (l *deckList) key(k string, m *Model, p *panel) (bool, tea.Cmd) {
 			l.moving = &deckMove{slug: e.slug, name: e.name, cut: true}
 		}
 
+	case keymap.DecksPrimer:
+		if rel, name, ok := l.primerTarget(); ok {
+			return true, editPrimer(rel, name)
+		}
+
 	case keymap.DecksGlobalTags:
 		if e, ok := l.current(); ok && e.kind == entryLocal {
 			m.togglePin(e.slug, e.name)
@@ -962,7 +971,8 @@ func (l *deckList) currentFolder() string {
 	return ""
 }
 
-// info describes the highlighted row: what it is, how big, how old.
+// info describes the highlighted row: what it is, in a line or two, then
+// whether it's legal, then its primer. The keys are the panel's hints'.
 func (l *deckList) info(width int) []string {
 	e, ok := l.current()
 	if !ok {
@@ -978,82 +988,104 @@ func (l *deckList) info(width int) []string {
 	for _, line := range hardWrap(e.name, width) {
 		out = append(out, wrapStyled(line, width, head)...)
 	}
-	out = append(out, "")
+	facts := func(parts ...string) {
+		var kept []string
+		for _, p := range parts {
+			if p != "" {
+				kept = append(kept, p)
+			}
+		}
+		out = append(out, wrapStyled(strings.Join(kept, " · "), width, dim)...)
+	}
+	primer := ""
 	switch e.kind {
 	case entryFolder:
-		out = append(out, wrapStyled("folder", width, dim)...)
-		if e.slug == globalTagsFolder {
-			out = append(out, wrapStyled("the lists pinned to the global tags, and the computed tags", width, dim)...)
-		} else {
-			out = append(out, wrapStyled(itoa(e.count)+" decks inside", width, dim)...)
-		}
-		state := "enter: collapse"
-		if !e.open {
-			state = "enter: expand"
-		}
-		out = append(append(out, ""), mutedLines(state, width)...)
-		if !virtualFolder(e.slug) {
-			out = append(out, mutedLines("p put", width)...)
+		switch {
+		case e.slug == globalTagsFolder:
+			facts("the lists pinned to the global tags, and the computed tags")
+		case e.slug == moxFolder:
+			facts("followed decks and people")
+		default:
+			facts("folder", plural(itoa(e.count)+" deck", e.count))
+			primer = deck.FolderPrimerOf(e.slug)
 		}
 	case entryLocal:
-		out = append(out, wrapStyled("local deck", width, dim)...)
-		if globalTags.active(e.slug) {
-			out = append(out, lipgloss.NewStyle().Foreground(theme.Highlight).
-				Render(fit("pinned to the global tags", width)))
-		}
-		location := "top level"
+		where := "top level"
 		if e.folder != "" {
-			location = "in " + e.folder
+			where = "in " + e.folder
 		}
-		for _, line := range hardWrap(location, width) {
-			out = append(out, wrapStyled(line, width, dim)...)
+		age := ""
+		if a := shortAge(e.modified); a != "" {
+			age = a + " ago"
 		}
-		out = append(out, wrapStyled(itoa(e.count)+" cards", width, dim)...)
-		if age := shortAge(e.modified); age != "" {
-			out = append(out, wrapStyled("touched "+age+" ago", width, dim)...)
+		facts("local", plural(itoa(e.count)+" card", e.count), age, where)
+		if globalTags.active(e.slug) {
+			out = append(out, wrapStyled("pinned to the global tags", width, lipgloss.NewStyle().Foreground(theme.Highlight))...)
 		}
-		out = append(out, "")
 		out = append(out, legalityLines(e.legal, width)...)
-		out = append(append(out, ""), mutedLines("enter: open", width)...)
-		toggle := "t: pin to the global tags"
-		switch {
-		case e.tagRef:
-			toggle = keymap.Hint(keymap.Decks, keymap.DecksGlobalTags) + " " + keymap.Hint(keymap.Decks, keymap.DecksDelete) + ": unpin from the global tags"
-		case globalTags.active(e.slug):
-			toggle = "t: unpin from the global tags"
-		}
-		out = append(out, mutedLines(toggle, width)...)
-		out = append(append(out, ""), mutedLines("gv: versions", width)...)
+		primer = deck.PrimerOf(e.slug)
 	case entryRemote, entryUserDeck:
-		out = append(out, wrapStyled("Moxfield", width, dim)...)
+		by, count, age := "", "", ""
 		if e.kind == entryUserDeck {
-			out = append(out, wrapStyled("by "+e.user, width, dim)...)
-		}
-		if e.format != "" {
-			out = append(out, wrapStyled(e.format, width, dim)...)
+			by = "by " + e.user
 		}
 		if e.count > 0 {
-			out = append(out, wrapStyled(itoa(e.count)+" cards", width, dim)...)
+			count = plural(itoa(e.count)+" card", e.count)
 		}
-		if age := shortAge(e.modified); age != "" {
-			out = append(out, wrapStyled("updated "+age+" ago", width, dim)...)
+		if a := shortAge(e.modified); a != "" {
+			age = "updated " + a + " ago"
 		}
-		out = append(out, "")
-		for _, line := range []string{"enter: look", "c: copy deck", "C: copy deck & considering"} {
-			out = append(out, mutedLines(line, width)...)
-		}
+		facts("Moxfield", by, e.format, count, age)
 	case entryCtag:
-		out = append(out, ctagInfo(e.slug, width)...)
+		out = append(append(out, ""), ctagInfo(e.slug, width)...)
 	case entryUser:
-		out = append(out, wrapStyled("Moxfield user", width, dim)...)
-		out = append(out, wrapStyled(itoa(e.count)+" public decks", width, dim)...)
-		state := "enter: collapse"
-		if !e.open {
-			state = "enter: expand"
-		}
-		out = append(append(append(out, ""), mutedLines(state, width)...), mutedLines("d: unfollow", width)...)
+		facts("Moxfield user", plural(itoa(e.count)+" public deck", e.count))
+	}
+	if primer != "" {
+		out = append(append(out, ""), l.primerLines(primer, width)...)
 	}
 	return out
+}
+
+// primerCache is a primer as last drawn, so a frame doesn't read and lay
+// out the file again: kept by file, its time and the width.
+type primerCache struct {
+	rel   string
+	mod   time.Time
+	width int
+	lines []string
+}
+
+// primerLines is a primer drawn to width.
+func (l *deckList) primerLines(rel string, width int) []string {
+	info, err := os.Stat(deck.PrimerPath(rel))
+	if err != nil {
+		return nil
+	}
+	if c := l.primer; c != nil && c.rel == rel && c.mod.Equal(info.ModTime()) && c.width == width {
+		return c.lines
+	}
+	text, err := deck.ReadPrimer(rel)
+	if err != nil {
+		return nil
+	}
+	lines := renderMarkdown(text, width)
+	l.primer = &primerCache{rel: rel, mod: info.ModTime(), width: width, lines: lines}
+	return lines
+}
+
+// primerTarget is the primer m writes for the highlighted row, and what to
+// call it: a deck's or a folder's of yours, nothing else.
+func (l *deckList) primerTarget() (rel, name string, ok bool) {
+	e, found := l.current()
+	switch {
+	case !found:
+	case e.kind == entryLocal && !e.tagRef:
+		return deck.PrimerTarget(e.slug), e.name, true
+	case e.kind == entryFolder && !virtualFolder(e.slug):
+		return deck.FolderPrimerTarget(e.slug), e.slug, true
+	}
+	return "", "", false
 }
 
 // legalityLines is the verdict and, when it is bad news, what is wrong with
@@ -1109,21 +1141,49 @@ func legalMark(e deckEntry, mark string) string {
 }
 
 func (l *deckList) keys() []hintGroup {
+	e, _ := l.current()
+	decks := [][2]string{hint("open/fold", keymap.Decks, keymap.DecksOpen)}
+	if e.kind == entryRemote || e.kind == entryUserDeck {
+		decks = [][2]string{hint("look", keymap.Decks, keymap.DecksOpen)}
+	}
+	decks = append(decks,
+		hint("new", keymap.Decks, keymap.DecksNew),
+		hint("rename", keymap.Decks, keymap.DecksRename),
+		hint("copy deck/&considering", keymap.Decks, keymap.DecksCopy, keymap.DecksCopyBoth),
+	)
+	switch {
+	case e.kind == entryUser || e.kind == entryRemote:
+		decks = append(decks, hint("unfollow", keymap.Decks, keymap.DecksDelete))
+	case e.tagRef:
+		// Under the global tags a list is a pin: t and d both take it out.
+		decks = append(decks, hint("unpin from the global tags", keymap.Decks, keymap.DecksGlobalTags, keymap.DecksDelete))
+	default:
+		decks = append(decks, hint("delete/cut/yank/put", keymap.Decks, keymap.DecksDelete, keymap.DecksCut, keymap.DecksYank, keymap.DecksPut))
+	}
+	if e.kind == entryLocal && !e.tagRef {
+		pin := "pin to global tags"
+		if globalTags.active(e.slug) {
+			pin = "unpin from global tags"
+		}
+		decks = append(decks, hint(pin, keymap.Decks, keymap.DecksGlobalTags))
+	}
+	if _, _, ok := l.primerTarget(); ok {
+		what := "write a primer"
+		if (e.kind == entryLocal && deck.PrimerOf(e.slug) != "") || (e.kind == entryFolder && deck.FolderPrimerOf(e.slug) != "") {
+			what = "edit the primer"
+		}
+		decks = append(decks, hint(what, keymap.Decks, keymap.DecksPrimer))
+	}
+	decks = append(decks,
+		[2]string{gotoHint(keymap.GotoVersions), "versions"},
+		[2]string{gotoHint(keymap.GotoImage), "open on moxfield"},
+		[2]string{gotoHint(keymap.GotoMoxfield), "copy for moxfield"},
+	)
 	return []hintGroup{
 		{"navigation", [][2]string{
 			hint("sort", keymap.Decks, keymap.DecksSortNext, keymap.DecksSortPrev),
 			hint("filter", keymap.Decks, keymap.DecksFilter),
 		}},
-		{"decks", [][2]string{
-			hint("open/fold", keymap.Decks, keymap.DecksOpen),
-			hint("new", keymap.Decks, keymap.DecksNew),
-			hint("rename", keymap.Decks, keymap.DecksRename),
-			hint("copy deck/&considering", keymap.Decks, keymap.DecksCopy, keymap.DecksCopyBoth),
-			hint("delete/cut/yank/put", keymap.Decks, keymap.DecksDelete, keymap.DecksCut, keymap.DecksYank, keymap.DecksPut),
-			hint("pin to global tags", keymap.Decks, keymap.DecksGlobalTags),
-			{gotoHint(keymap.GotoVersions), "versions"},
-			{gotoHint(keymap.GotoImage), "open on moxfield"},
-			{gotoHint(keymap.GotoMoxfield), "copy for moxfield"},
-		}},
+		{"decks", decks},
 	}
 }
