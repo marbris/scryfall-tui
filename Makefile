@@ -1,5 +1,5 @@
 APP=ttr
-VERSION=11.5.0
+VERSION=12.0.0
 LDFLAGS=-ldflags "-X main.version=$(VERSION)"
 
 build:
