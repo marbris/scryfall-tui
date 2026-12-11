@@ -9,6 +9,7 @@ import (
 	"ttr/internal/cache"
 	"ttr/internal/deck"
 	"ttr/internal/keymap"
+	"ttr/internal/packaged"
 	"ttr/internal/paths"
 	"ttr/internal/theme"
 )
@@ -289,6 +290,8 @@ func (v *settingsView) info(width int) []string {
 		switch u := v.update; {
 		case Version == "dev":
 			body = append(body, "Built from source: git pull && make build updates it.")
+		case packaged.Is():
+			body = append(body, "Installed from "+packaged.Name()+", which updates it: "+packaged.Upgrade()+".")
 		case u.installed != "":
 			body = append(body, "ttr "+u.installed+" is installed in place of this one, and starts next time you run ttr.")
 		case u.canInstall():
@@ -386,7 +389,7 @@ func (v *settingsView) keys() []hintGroup {
 		switch r.kind {
 		case srowVersion:
 			switch u := v.update; {
-			case Version == "dev", u.checking, u.installing, u.installed != "":
+			case Version == "dev", packaged.Is(), u.checking, u.installing, u.installed != "":
 			case u.canInstall():
 				acts = append(acts, hint("install it", keymap.Settings, keymap.SettingsChange))
 			default:

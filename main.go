@@ -13,6 +13,7 @@ import (
 	"ttr/internal/keymap"
 	"ttr/internal/launcher"
 	"ttr/internal/moxfield"
+	"ttr/internal/packaged"
 	"ttr/internal/paths"
 	"ttr/internal/rules"
 	"ttr/internal/theme"
@@ -98,7 +99,11 @@ func main() {
 		return
 
 	case "-v", "--version", "version":
-		fmt.Println("ttr " + version)
+		if packaged.Is() {
+			fmt.Printf("ttr %s (from %s)\n", version, packaged.Name())
+		} else {
+			fmt.Println("ttr " + version)
+		}
 		return
 
 	case "theme":

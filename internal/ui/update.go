@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"ttr/internal/launcher"
+	"ttr/internal/packaged"
 	"ttr/internal/upgrade"
 )
 
@@ -114,6 +115,9 @@ func (m *Model) updateKey(v *settingsView, p *panel) tea.Cmd {
 		return installUpdate(p.id, *u.latest)
 	case Version == "dev":
 		m.notice = "built from source: git pull && make build updates it"
+		return nil
+	case packaged.Is():
+		m.notice = "from " + packaged.Name() + ": " + packaged.Upgrade() + " updates it"
 		return nil
 	}
 	*u = updateState{checking: true}

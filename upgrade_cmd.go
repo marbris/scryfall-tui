@@ -6,6 +6,7 @@ import (
 	"runtime"
 
 	"ttr/internal/launcher"
+	"ttr/internal/packaged"
 	"ttr/internal/upgrade"
 )
 
@@ -17,7 +18,8 @@ const upgradeUsage = `Usage:
 
 Downloads the release for this machine from github.com/marbris/tutor,
 checks it against the release's SHA256SUMS, and puts it where this ttr is.
-If that place isn't yours to write to, run it with sudo.`
+If that place isn't yours to write to, run it with sudo. A ttr from Homebrew
+or the AUR is updated by them instead.`
 
 func runUpgrade(args []string) {
 	force := false
@@ -32,6 +34,12 @@ func runUpgrade(args []string) {
 			fmt.Println(upgradeUsage)
 			os.Exit(1)
 		}
+	}
+
+	// A package manager owns this ttr: replacing it would put the two out
+	// of step, so it does the upgrade. No -f: that's what -f would break.
+	if packaged.Is() {
+		fail(fmt.Errorf("this ttr came from %s, which updates it: %s", packaged.Name(), packaged.Upgrade()))
 	}
 
 	exe, ok := launcher.Executable()

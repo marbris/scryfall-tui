@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"ttr/internal/packaged"
 	"ttr/internal/upgrade"
 )
 
@@ -99,6 +100,44 @@ func TestABuildFromSourceIsntOfferedAnUpdate(t *testing.T) {
 	m = drive(m, "enter")
 	if !strings.Contains(m.notice, "make build") {
 		t.Errorf("notice %q", m.notice)
+	}
+}
+
+func TestAPackagedTtrLeavesUpdatingToItsPackageManager(t *testing.T) {
+	runningVersion(t, "12.1.0")
+	was := packaged.By
+	packaged.By = "homebrew"
+	t.Cleanup(func() { packaged.By = was })
+
+	m := withCards(sized(160, 40), "d", deckSample(), sortArrival)
+	m, v := settingsPanel(t, m)
+	pointRow(t, v, "version")
+
+	// ? off: the info panel says what updates it, and offers no key.
+	view := stripANSI(m.View())
+	if !strings.Contains(view, "Installed from Homebrew, which updates it") {
+		t.Errorf("the version row doesn't say Homebrew updates it:\n%s", view)
+	}
+	if strings.Contains(view, "enter checks") {
+		t.Errorf("a packaged ttr offers a check:\n%s", view)
+	}
+	// ? on: no hint for a check either.
+	m = drive(m, "?")
+	if view := stripANSI(m.View()); strings.Contains(view, "check for updates") {
+		t.Errorf("the hints offer a check:\n%s", view)
+	}
+	m = drive(m, "?")
+
+	next, cmd := m.Update(keyMsg("enter"))
+	m = next.(Model)
+	if cmd != nil {
+		t.Error("enter on a packaged ttr's version row asks GitHub anyway")
+	}
+	if !strings.Contains(m.notice, "brew upgrade ttr") {
+		t.Errorf("notice %q", m.notice)
+	}
+	if r, _ := v.current(); r.value != "12.1.0" {
+		t.Errorf("the row says %q", r.value)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"ttr/internal/cache"
 	"ttr/internal/deck"
 	"ttr/internal/launcher"
+	"ttr/internal/packaged"
 	"ttr/internal/paths"
 	"ttr/internal/uninstall"
 )
@@ -25,7 +26,8 @@ const uninstallUsage = `Usage:
 
 Removes the program, its launcher, the cache (everything downloaded) and the
 state (where you were). Then asks, separately, whether to remove your
-settings and your decks too. Both default to no.`
+settings and your decks too. Both default to no. A ttr from Homebrew or the
+AUR leaves the program to them: brew uninstall ttr, or pacman -R ttr.`
 
 func runUninstall(args []string) {
 	yes := false
@@ -50,10 +52,13 @@ func runUninstall(args []string) {
 	var plan uninstall.Plan
 	exe, ok := launcher.Executable()
 	fmt.Println("This removes:")
-	if ok {
+	switch {
+	case packaged.Is():
+		// The package manager owns the program; it removes it.
+	case ok:
 		plan.Program = exe
 		fmt.Printf("  %-18s %s\n", "the program", exe)
-	} else {
+	default:
 		fmt.Printf("  %-18s %s\n", "the program", "(a temporary build; nothing to remove)")
 	}
 	if launcher.Exists() {
@@ -61,6 +66,9 @@ func runUninstall(args []string) {
 	}
 	fmt.Printf("  %-18s %s (%s)\n", "downloads", paths.Cache(), cache.Size(uninstall.Size(paths.Cache())))
 	fmt.Printf("  %-18s %s\n", "where you were", paths.State())
+	if packaged.Is() {
+		fmt.Printf("The program came from %s and stays: %s removes it.\n", packaged.Name(), packaged.Remove())
+	}
 	fmt.Println()
 
 	if !yes && !ask(in, "Remove Tutor?") {
@@ -100,14 +108,18 @@ func runUninstall(args []string) {
 	if !plan.Decks && countLists() > 0 {
 		kept = append(kept, "decks ("+deck.Dir()+")")
 	}
+	what := "Tutor is removed"
+	if packaged.Is() {
+		what = "Tutor's files are removed (" + packaged.Remove() + " removes the program)"
+	}
 	switch {
 	case len(errs) > 0:
 		fmt.Println("Tutor is partly removed; the errors above say what's left.")
 		os.Exit(1)
 	case len(kept) > 0:
-		fmt.Println("Tutor is removed. Kept: " + strings.Join(kept, " and ") + ".")
+		fmt.Println(what + ". Kept: " + strings.Join(kept, " and ") + ".")
 	default:
-		fmt.Println("Tutor is removed, and everything it kept.")
+		fmt.Println(what + ", and everything it kept.")
 	}
 }
 
