@@ -223,14 +223,6 @@ brew install marbris/tap/ttr
 
 `brew upgrade ttr` updates it.
 
-### Arch Linux (AUR)
-
-```bash
-yay -S ttr      # or any AUR helper, or makepkg -si in a clone of aur.archlinux.org/ttr.git
-```
-
-Your AUR helper updates it with the rest of the system.
-
 ### Prebuilt binaries
 
 Download the file for your machine from the [latest release](https://github.com/marbris/tutor/releases):
@@ -262,7 +254,7 @@ mv ttr-darwin-arm64 /usr/local/bin/ttr
 After that, `ttr upgrade` fetches the newest release, checks it against the release's
 `SHA256SUMS`, and puts it in place of the `ttr` you ran. Use `sudo ttr upgrade` if that's in a
 directory like `/usr/local/bin`. On macOS the `xattr` step is only needed the first time. A `ttr`
-from Homebrew or the AUR leaves upgrading to them, and `ttr upgrade` says which command does it.
+from Homebrew leaves upgrading to it: `ttr upgrade` says to run `brew upgrade ttr`.
 
 Card pictures are drawn in kitty, Ghostty and WezTerm. In other terminals `gx` opens the card in
 your browser, and everything else works the same.
@@ -272,8 +264,7 @@ your browser, and everything else works the same.
 The first time it runs, `ttr` puts Tutor in your desktop's application launcher. It opens a
 terminal running `ttr`. On Linux that's a `.desktop` file in `~/.local/share/applications`, and on
 macOS `Tutor.app` in `~/Applications` (opened in Terminal). It has no icon yet.
-`ttr launcher remove` takes it out, and it stays out. `ttr launcher` puts it back. The AUR
-package installs a launcher for everyone, so `ttr` doesn't make its own there.
+`ttr launcher remove` takes it out, and it stays out. `ttr launcher` puts it back.
 
 ### From source
 
@@ -758,8 +749,8 @@ capital letter is the same thing, plus (`W` saves and opens, `A` adds and tags) 
 `space c` opens the settings panel:
 
 - **tutor**: the version you're running. `enter` checks GitHub for a newer release, and `enter`
-  again installs it, as `ttr upgrade` does. A `ttr` from Homebrew or the AUR says how they update
-  it instead.
+  again installs it, as `ttr upgrade` does. A `ttr` from Homebrew says to run `brew upgrade ttr`
+  instead.
 - **appearance**: the theme. `enter` drops down every theme, and each one goes on as you move to it.
   `enter` keeps it, `esc` puts the old one back.
 - **sync**: the git remote your lists mirror to. `enter` sets it, `d` disconnects. Under it,
@@ -823,8 +814,7 @@ moved to these directories on the first run.
 
 `ttr uninstall` removes the program, its launcher, the cache and the state. It then asks whether to
 remove your settings and your lists too, each separately, and the answer is no unless you type yes.
-A `ttr` from Homebrew or the AUR leaves the program itself to them (`brew uninstall ttr`,
-`sudo pacman -R ttr`).
+A `ttr` from Homebrew leaves the program itself to `brew uninstall ttr`.
 
 ## Credits
 
