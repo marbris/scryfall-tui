@@ -5,7 +5,7 @@ class Ttr < Formula
   desc "Magic: The Gathering cards, rules and decks in the terminal"
   homepage "https://github.com/marbris/tutor"
   url "https://github.com/marbris/tutor/archive/refs/tags/v12.1.0.tar.gz"
-  sha256 "set-by-packaging/bump.sh"
+  sha256 "1ddbf39964cdb901ca2c1996443227b9621025d6fb64735cf138408a0f6d02de"
   license "MIT"
   head "https://github.com/marbris/tutor.git", branch: "main"
 

@@ -14,7 +14,7 @@ depends=('glibc')
 makedepends=('go')
 optdepends=('git: version history and sync for your decks')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('set-by-packaging/bump.sh')
+sha256sums=('1ddbf39964cdb901ca2c1996443227b9621025d6fb64735cf138408a0f6d02de')
 
 # Arch's Go package guidelines: modules in $srcdir, a PIE built with the
 # system's flags and linked externally (for RELRO), paths trimmed.

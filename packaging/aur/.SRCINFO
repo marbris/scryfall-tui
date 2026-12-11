@@ -1,0 +1,15 @@
+pkgbase = ttr
+	pkgdesc = Magic: The Gathering cards, rules and decks in the terminal
+	pkgver = 12.1.0
+	pkgrel = 1
+	url = https://github.com/marbris/tutor
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = go
+	depends = glibc
+	optdepends = git: version history and sync for your decks
+	source = ttr-12.1.0.tar.gz::https://github.com/marbris/tutor/archive/refs/tags/v12.1.0.tar.gz
+	sha256sums = 1ddbf39964cdb901ca2c1996443227b9621025d6fb64735cf138408a0f6d02de
+
+pkgname = ttr
