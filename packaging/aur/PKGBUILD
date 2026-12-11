@@ -1,0 +1,60 @@
+# Maintainer: Martin Brischetto <martinbrischetto9700 at gmail dot com>
+#
+# The AUR's copy of this file is published from packaging/aur in
+# github.com/marbris/tutor; packaging/bump.sh sets the version and checksum.
+
+pkgname=ttr
+pkgver=12.1.0
+pkgrel=1
+pkgdesc='Magic: The Gathering cards, rules and decks in the terminal'
+arch=('x86_64' 'aarch64')
+url='https://github.com/marbris/tutor'
+license=('MIT')
+depends=('glibc')
+makedepends=('go')
+optdepends=('git: version history and sync for your decks')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('set-by-packaging/bump.sh')
+
+# Arch's Go package guidelines: modules in $srcdir, a PIE built with the
+# system's flags and linked externally (for RELRO), paths trimmed.
+_goenv() {
+  export GOPATH="$srcdir/gopath"
+  export CGO_CPPFLAGS="$CPPFLAGS"
+  export CGO_CFLAGS="$CFLAGS"
+  export CGO_CXXFLAGS="$CXXFLAGS"
+  export CGO_LDFLAGS="$LDFLAGS"
+  export GOFLAGS='-buildmode=pie -trimpath -mod=readonly -modcacherw'
+}
+
+prepare() {
+  cd "tutor-$pkgver"
+  _goenv
+  go mod download
+}
+
+build() {
+  cd "tutor-$pkgver"
+  _goenv
+  go build -ldflags "-linkmode=external -X main.version=$pkgver -X ttr/internal/packaged.By=aur" -o ttr .
+}
+
+check() {
+  cd "tutor-$pkgver"
+  _goenv
+  # The tests make their own decks and caches; keep anything else they
+  # touch out of the builder's home.
+  local home="$srcdir/test-home"
+  mkdir -p "$home"
+  HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" \
+    XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" \
+    go test ./...
+}
+
+package() {
+  cd "tutor-$pkgver"
+  install -Dm755 ttr "$pkgdir/usr/bin/ttr"
+  install -Dm644 packaging/ttr.desktop "$pkgdir/usr/share/applications/ttr.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
