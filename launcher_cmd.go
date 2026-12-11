@@ -26,7 +26,7 @@ func runLauncher(args []string) {
 		if !ok {
 			fail(fmt.Errorf("%s is a temporary build; run an installed ttr", exe))
 		}
-		if err := launcher.Install(exe); err != nil {
+		if err := launcher.Install(launcher.Target(exe)); err != nil {
 			fail(err)
 		}
 		fmt.Println("Tutor is in the application launcher:", launcher.Path())

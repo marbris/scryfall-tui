@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tutor
+GenericName=Magic: The Gathering cards
+Comment=Magic: The Gathering cards, rules and decks in the terminal
+Exec=ttr
+Terminal=true
+Categories=Game;CardGame;
+Keywords=mtg;magic;scryfall;deck;cards;
+StartupNotify=false

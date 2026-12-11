@@ -15,12 +15,16 @@
 // It is made once, on the first run (FirstRun). A marker in the state
 // directory remembers that, so a launcher you delete stays deleted; it holds
 // the path the launcher runs, so one left pointing at a binary that has since
-// moved is made again.
+// moved is made again. None is made when a package installed one for
+// everyone (SystemEntry). It runs the ttr on the PATH when that is a link to
+// this binary (Target), so a package manager moving the file behind the link
+// doesn't break it.
 package launcher
 
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -88,11 +92,11 @@ func FirstRun() string {
 	if !ok {
 		return ""
 	}
-	return firstRun(exe)
+	return firstRun(Target(exe))
 }
 
 func firstRun(exe string) string {
-	if Path() == "" || !graphical() {
+	if Path() == "" || !graphical() || SystemEntry() != "" {
 		return ""
 	}
 	body, err := os.ReadFile(markerPath())
@@ -130,6 +134,47 @@ func Executable() (string, bool) {
 		return exe, false
 	}
 	return exe, true
+}
+
+// Target is the path a launcher should run for the binary exe: the ttr on
+// the PATH when that is exe behind a link, else exe itself. A package
+// manager's link stays put while the file behind it moves: Homebrew's
+// bin/ttr points into Cellar/ttr/<version>, which the next upgrade deletes.
+func Target(exe string) string {
+	p, err := exec.LookPath("ttr")
+	if err != nil {
+		return exe
+	}
+	if abs, err := filepath.Abs(p); err == nil {
+		p = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(p); err == nil && resolved == exe {
+		return p
+	}
+	return exe
+}
+
+// SystemEntry is a ttr.desktop a package installed for everyone (the AUR's
+// goes in /usr/share/applications), or "". With one there, the first run
+// makes no launcher of its own: it would only shadow the package's.
+func SystemEntry() string {
+	if runtime.GOOS == "darwin" {
+		return ""
+	}
+	dirs := os.Getenv("XDG_DATA_DIRS")
+	if dirs == "" {
+		dirs = "/usr/local/share:/usr/share"
+	}
+	for _, d := range filepath.SplitList(dirs) {
+		if d == "" {
+			continue
+		}
+		p := filepath.Join(d, "applications", "ttr.desktop")
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
 }
 
 // graphical reports whether there's a desktop to launch from. On Linux a

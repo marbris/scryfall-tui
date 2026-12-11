@@ -19,6 +19,9 @@ func TestMain(m *testing.M) {
 	os.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
 	os.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	os.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
+	// Not the real /usr/share: a ttr installed by a package would hide
+	// every first run here.
+	os.Setenv("XDG_DATA_DIRS", filepath.Join(root, "system"))
 	os.Setenv("DISPLAY", ":0")
 	code := m.Run()
 	os.RemoveAll(root)
@@ -85,6 +88,59 @@ func TestNoLauncherWithoutADesktop(t *testing.T) {
 	}
 	if _, err := os.Stat(markerPath()); err == nil {
 		t.Error("the marker was written, so the first graphical run won't make one")
+	}
+}
+
+func TestNoLauncherWhenAPackageInstalledOne(t *testing.T) {
+	linuxOnly(t)
+	t.Cleanup(func() { os.Remove(markerPath()); Remove() })
+	sys := t.TempDir()
+	t.Setenv("XDG_DATA_DIRS", "/nonexistent:"+sys)
+	entry := filepath.Join(sys, "applications", "ttr.desktop")
+	if err := writeFile(entry, desktopEntry("ttr"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if SystemEntry() != entry {
+		t.Fatalf("SystemEntry = %q, want %q", SystemEntry(), entry)
+	}
+	if said := firstRun("/usr/bin/ttr"); said != "" || Exists() {
+		t.Errorf("made a launcher beside the package's (%q)", said)
+	}
+}
+
+func TestTheLauncherRunsTheLinkOnThePathNotTheFileBehindIt(t *testing.T) {
+	linuxOnly(t)
+	cellar := filepath.Join(t.TempDir(), "Cellar", "ttr", "12.1.0", "bin")
+	bin := t.TempDir()
+	if err := writeFile(filepath.Join(cellar, "ttr"), "#!/bin/sh\n", 0755); err != nil {
+		t.Fatal(err)
+	}
+	exe, _ := filepath.EvalSymlinks(filepath.Join(cellar, "ttr"))
+	link := filepath.Join(bin, "ttr")
+	if err := os.Symlink(exe, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if got := Target(exe); got != link {
+		t.Errorf("Target = %q, want the link %q", got, link)
+	}
+	// A ttr on the PATH that is some other binary isn't this one.
+	if got := Target("/opt/other/ttr"); got != "/opt/other/ttr" {
+		t.Errorf("Target of another binary = %q", got)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := Target(exe); got != exe {
+		t.Errorf("Target with no ttr on the PATH = %q", got)
+	}
+}
+
+func TestThePackagesDesktopFileIsWhatTheLauncherWrites(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "packaging", "ttr.desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != desktopEntry("ttr") {
+		t.Errorf("packaging/ttr.desktop differs from desktopEntry(\"ttr\"):\n%s\nwant:\n%s", body, desktopEntry("ttr"))
 	}
 }
 
